@@ -1,6 +1,9 @@
 // Voice mode's safety rules and its conversation, without any network (voice/*.js, proxy/converse.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Ears } from '../voice/audio.js';
+import { buildTokenRequest } from '../proxy/voice.js';
+import proxyWorker from '../proxy/worker.js';
 import { classifyAnswer, isEcho, SentenceSplitter, guardSentence, cleanSpeech, Agent } from '../voice/agent.js';
 import { createTools, findCorner } from '../voice/tools.js';
 import { TOOL_NAMES, cleanMessages, simplifyStream, buildConverseRequest } from '../proxy/converse.js';
@@ -200,4 +203,54 @@ test('a visitor can\'t bring their own instructions', () => {
   assert.ok(!JSON.stringify(messages).includes('pirate'));
   const request = JSON.stringify(buildConverseRequest({ OPENROUTER_API_KEY: 'k' }, { messages: [{ role: 'user', content: 'hi' }], state: {}, lang: 'en' }));
   assert.ok(!request.includes('pirate'));
+});
+
+// ---- Listening (Deepgram) ----
+
+test('the listening pass comes from Deepgram, and only the pass leaves the proxy', async () => {
+  const env = { DEEPGRAM_API_KEY: 'secret-key', ALLOWED_ORIGIN: '*' };
+  const { url, init } = buildTokenRequest(env);
+  assert.equal(url, 'https://api.deepgram.com/v1/auth/grant');
+  assert.equal(init.headers.Authorization, 'Token secret-key');
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ access_token: 'short-pass', expires_in: 60 });
+    const ask = (e, ip) => proxyWorker.fetch(new Request('http://p/live-token', { method: 'POST', body: '{}', headers: { 'CF-Connecting-IP': ip } }), e);
+    const good = await ask(env, '9.9.9.1');
+    assert.deepEqual(await good.json(), { token: 'short-pass' });
+    assert.equal((await ask({ ALLOWED_ORIGIN: '*' }, '9.9.9.2')).status, 503); // no key: the phone's own ears take over
+  } finally { globalThis.fetch = real; }
+});
+
+test('Ears asks Deepgram for the right language and passes on each part of a turn', async () => {
+  const realSocket = globalThis.WebSocket;
+  const opened = [];
+  globalThis.WebSocket = class {
+    static OPEN = 1;
+    constructor(url, passes) { Object.assign(this, { url: new URL(url), passes, readyState: 1, sent: [] }); opened.push(this); setTimeout(() => this.hear({ type: 'Connected' }), 0); }
+    hear(m) { this.onmessage({ data: JSON.stringify(m) }); }
+    send(x) { this.sent.push(x); }
+    close() {}
+  };
+  try {
+    const heard = [];
+    const on = { ready() {}, level() {}, lost() {}, resumed: () => heard.push('resumed') };
+    for (const name of ['partial', 'eager', 'final']) on[name] = (text) => heard.push(`${name}: ${text}`);
+    const wanted = { en: ['flux-general-en', null], es: ['flux-general-multi-v1.5', 'es'], fr: ['flux-general-multi-v1.5', 'fr'], zh: ['flux-general-multi-v1.5', 'zh-CN'], ja: ['flux-general-multi-v1.5', 'ja'] };
+    for (const [lang, [model, hint]] of Object.entries(wanted)) {
+      const ears = new Ears({ getToken: async () => 'pass', lang, keyterms: ['Placer Way', 'Fremont Boulevard'], on });
+      ears.hearPiece({ pcm: new ArrayBuffer(8), level: 0 }); // spoken while still connecting: kept
+      await ears.connect();
+      const socket = opened.at(-1);
+      assert.equal(socket.url.searchParams.get('model'), model);
+      assert.equal(socket.url.searchParams.get('language_hint'), hint);
+      assert.deepEqual(socket.url.searchParams.getAll('keyterm'), ['Placer Way', 'Fremont Boulevard']);
+      assert.deepEqual(socket.passes, ['bearer', 'pass']);
+      assert.equal(socket.sent[0].byteLength, 8);
+    }
+    const socket = opened.at(-1);
+    const turn = (event, transcript) => socket.hear({ type: 'TurnInfo', event, transcript });
+    turn('StartOfTurn', ''); turn('Update', 'she'); turn('EagerEndOfTurn', 'she left'); turn('TurnResumed', 'she left'); turn('EndOfTurn', 'she left at noon'); turn('EndOfTurn', '');
+    assert.deepEqual(heard, ['partial: she', 'eager: she left', 'resumed', 'final: she left at noon']);
+  } finally { globalThis.WebSocket = realSocket; }
 });

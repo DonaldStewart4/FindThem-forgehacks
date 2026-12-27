@@ -17,7 +17,8 @@ You say "She was last seen at the library, about forty minutes ago." It finds th
 It speaks calmly, one step at a time. It says "you're doing the right things". It never says "we'll find her", because it can't know that.
 
 ## How we built it
-- **Listening and speaking:** ElevenLabs, streamed both ways so it can be interrupted.
+- **Listening:** Deepgram Flux, which also tells when a person has finished talking.
+- **Speaking:** ElevenLabs. Both are streamed, so the app can be interrupted.
 - **Thinking:** a small, fast language model through OpenRouter that answers with words and with actions in the app.
 - **Acting:** the phone carries out the actions with the same code the buttons use.
 - **The map:** published statistics on lost people with dementia and 5,000 simulated walkers, on real OpenStreetMap streets. It runs on the phone.

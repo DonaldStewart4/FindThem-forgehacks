@@ -7,11 +7,11 @@ A tiny Cloudflare Worker that holds the API keys, so they are never in the websi
 | Route | Service | What it does |
 |---|---|---|
 | `GET /live` | none | `{ "live": true }` if both keys are set |
-| `POST /live-token` | ElevenLabs | A one-time token, so the phone can stream its microphone to ElevenLabs without seeing the key |
+| `POST /live-token` | Deepgram | A token that lasts 60 seconds, so the phone can stream its microphone to Deepgram without seeing the key. The Deepgram key needs the **Member** role or higher |
 | `POST /converse` | OpenRouter | The conversation → words and app actions, streamed. The prompt and the list of actions are in `converse.js`, not on the phone |
 | `POST /live-speak` | ElevenLabs | One checked sentence → sound, streamed |
 
-Two keys, as Worker secrets:
+Three keys, as Worker secrets:
 
 ```bash
 npx wrangler secret put OPENROUTER_API_KEY
@@ -21,11 +21,17 @@ npx wrangler secret put OPENROUTER_API_KEY
 npx wrangler secret put ELEVENLABS_API_KEY
 ```
 
+```bash
+npx wrangler secret put DEEPGRAM_API_KEY
+```
+
+The Deepgram key needs the **Member** role (it has to be allowed to make short-lived passes). Without it, the phone's own speech recognition does the listening.
+
 Set a spending limit on the OpenRouter key (openrouter.ai → Keys). The Worker also limits each visitor to 150 voice requests and 8 new conversations a minute.
 
 Settings in `wrangler.toml`: `ALLOWED_ORIGIN` (your site), and, if you want to change them, `OPENROUTER_MODEL` and `ELEVENLABS_LIVE_MODEL`.
 
-On your own computer: put the keys in `proxy/.dev.vars` and run `node tools/dev-proxy.mjs`. No keys at all: `node tools/mock-voice.mjs` pretends to be both services.
+On your own computer: put the keys in `proxy/.dev.vars` and run `node tools/dev-proxy.mjs`. No keys at all: `node tools/mock-voice.mjs` pretends to be the AI and the voice.
 
 # The report box (Jev)
 
@@ -51,7 +57,7 @@ Any answer below `MIN_CONFIDENCE` (0.5) is left empty, so the person fills it in
 
 ## Older voice routes: Deepgram + ElevenLabs
 
-From EvoHacks. They only serve the report box; voice mode doesn't use them.
+From EvoHacks. They only serve the report box. Voice mode has its own routes (top of this page) but uses the same two keys.
 
 `voice.js` adds three routes, used only if their keys are set:
 

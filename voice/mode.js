@@ -165,7 +165,7 @@ export function createVoiceMode(app, els) {
     }
   }
 
-  // Opens the microphone, with ElevenLabs if it answers, otherwise the phone's own ears.
+  // Opens the microphone, with Deepgram if it answers, otherwise the phone's own ears.
   async function listen(s) {
     const on = {
       level(v) { s.level = v; },

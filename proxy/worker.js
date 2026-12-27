@@ -14,7 +14,7 @@
 // Voice mode (ForgeHacks):
 //   GET  /live         → { live }: does the proxy have the keys voice mode needs?
 //   POST /converse     { messages, state, lang } → a stream of words and app actions (proxy/converse.js)
-//   POST /live-token   → { token }: a one-time pass for live listening
+//   POST /live-token   → { token }: a short-lived pass for live listening (Deepgram)
 //   POST /live-speak   { text, lang, before } → raw sound (PCM 24 kHz), streamed as it is made
 // Errors: { error: 'code' } with a 4xx/5xx status.
 
@@ -272,13 +272,13 @@ async function converse(request, env) {
 
 // POST /live-token → { token }
 async function liveToken(env) {
-  if (!canTalkLive(env)) return reply(env, 503, { error: 'not_configured' });
+  if (!env.DEEPGRAM_API_KEY) return reply(env, 503, { error: 'not_configured' });
   const { url, init } = buildTokenRequest(env);
   const res = await fetch(url, init).catch(() => null);
-  if (!res || !res.ok) return upstreamFailed(env, 'ElevenLabs token', res);
+  if (!res || !res.ok) return upstreamFailed(env, 'Deepgram token', res);
   const json = await res.json().catch(() => null);
-  if (!json || typeof json.token !== 'string') return reply(env, 502, { error: 'bad_response' });
-  return reply(env, 200, { token: json.token });
+  if (!json || typeof json.access_token !== 'string') return reply(env, 502, { error: 'bad_response' });
+  return reply(env, 200, { token: json.access_token });
 }
 
 // POST /live-speak { text, lang, before } → raw sound, passed on as it arrives.

@@ -12,9 +12,10 @@
 ## To do
 - [x] OpenRouter key in, model chosen (Claude Haiku 5.5)
 - [x] ElevenLabs key in, speaking works
-- [ ] Give that key the Speech to Text permission (BenStew)
+- [x] Listening moved to Deepgram
+- [ ] Put a Deepgram key (Member role) in `proxy/.dev.vars` (BenStew)
 - [ ] Live run: listen to the voice, talk to it with noise around (both)
-- [ ] Deploy the Worker as `findthem-forge-proxy`, set its two secrets, put its address in `config.js`
+- [ ] Deploy the Worker as `findthem-forge-proxy`, set its three secrets, put its address in `config.js`
 - [ ] Turn on GitHub Pages for this repo
 - [ ] Try it on a real phone, outside
 - [ ] Devpost: finish `DEVPOST.md`, record the 2–3 minute video

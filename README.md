@@ -32,7 +32,7 @@ python3 -m http.server 8000
 
 Open http://localhost:8000 and tap **Demo**. There is nothing to install or build. The Demo works with no keys and no signal.
 
-**With voice mode**, you need two keys: [OpenRouter](https://openrouter.ai) and [ElevenLabs](https://elevenlabs.io). Copy `proxy/.dev.vars.example` to `proxy/.dev.vars` (git ignores it), put them in, and run this in a second terminal (Node 22 or newer):
+**With voice mode**, you need three keys: [OpenRouter](https://openrouter.ai) (the AI), [Deepgram](https://deepgram.com) (listening) and [ElevenLabs](https://elevenlabs.io) (speaking). Copy `proxy/.dev.vars.example` to `proxy/.dev.vars` (git ignores it), put them in, and run this in a second terminal (Node 22 or newer):
 
 ```bash
 node tools/dev-proxy.mjs
@@ -44,7 +44,7 @@ Then open http://localhost:8000/?proxy=http://localhost:9100 and tap **Talk**.
 
 ## How voice mode works
 
-1. **Listening.** The microphone streams to ElevenLabs, which sends back the words as they are said and tells a pause for thought from the end of a turn. It is given the names of nearby streets, so it spells them right.
+1. **Listening.** The microphone streams to Deepgram, which sends back the words as they are said and tells a pause for thought from the end of a turn. It is given the names of nearby streets, so it spells them right.
 2. **Thinking.** The words, plus a short summary of what is on the screen, go to a language model through OpenRouter. It answers with a few words and with *actions* such as "show place 1". It starts when the person has probably finished, and the answer is held back until they really have.
 3. **Doing.** The phone carries the actions out with the same functions the buttons use.
 4. **Speaking.** Each sentence is checked, then spoken by ElevenLabs while the next one is still being written. Talk over it and it stops.
@@ -67,7 +67,7 @@ Published statistics on lost people with dementia, laid over the real streets, w
 
 - It has never been used in a real search.
 - Voice mode needs signal, and speech recognition makes mistakes outdoors. That is why it reads everything back.
-- What you say goes to ElevenLabs. The text, with the street names, first names and messages on your screen, goes to an AI model through OpenRouter, which we ask to use only providers that don't train on it. FindThem keeps no recordings.
+- Your voice goes to Deepgram, which we ask not to train on it. What the app says goes to ElevenLabs. The text, with the street names, first names and messages on your screen, goes to an AI model through OpenRouter, which we ask to use only providers that don't train on it. FindThem keeps no recordings.
 - Anyone with a search link can see that search and add to it.
 - The Spanish, French, Chinese and Japanese text was written by AI and has not been checked by native speakers.
 - Volunteers should not go into water, woods or dense brush. The app marks those and leaves them to professionals.
@@ -77,7 +77,8 @@ Published statistics on lost people with dementia, laid over the real streets, w
 **AI models and AI services**
 - [Claude Code](https://claude.com/claude-code) (Anthropic) wrote much of the code and documents, with us directing, testing and deciding.
 - Claude Haiku 5.5 by [Anthropic](https://www.anthropic.com), through [OpenRouter](https://openrouter.ai): the language model in voice mode.
-- [ElevenLabs](https://elevenlabs.io): speech to text (Scribe) and the voice, "James" from its [voice library](https://elevenlabs.io/voice-library).
+- [Deepgram](https://deepgram.com) Flux: speech to text in voice mode, and when a person has finished talking.
+- [ElevenLabs](https://elevenlabs.io): the voice, "James" from its [voice library](https://elevenlabs.io/voice-library).
 - Jev by [TypeSafe AI](https://typesafe.ai): reads the typed report box (from EvoHacks).
 
 **Data and services**

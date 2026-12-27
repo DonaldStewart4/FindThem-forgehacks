@@ -34,7 +34,7 @@ A phone web app that helps family and neighbors search for a missing person with
 
 ## Code rules
 - Plain HTML, CSS and vanilla JavaScript. No frameworks, no build step, no npm packages at runtime. Libraries live in `/lib`, never a CDN.
-- What is online, and nothing else: Firebase (shared searches, `sync.js`), our Cloudflare Worker (`proxy/`), ElevenLabs' listening socket (opened by the phone with a one-time token), and OpenStreetMap's tiles, Overpass and Nominatim. The prediction always runs on the phone.
+- What is online, and nothing else: Firebase (shared searches, `sync.js`), our Cloudflare Worker (`proxy/`), Deepgram's listening socket (opened by the phone with a short-lived token), and OpenStreetMap's tiles, Overpass and Nominatim. The prediction always runs on the phone.
 - **Never put an API key in the website's code** or commit one. Keys are Worker secrets, or in `proxy/.dev.vars` on your own computer (git-ignored). Don't print them.
 - Engine code is pure and deterministic, so every phone computes the same map. Every tunable number is labeled **DATA**, **EXPERT** or **ASSUMPTION**. `engine/calibrated.js` is written by `tools/calibrate.js`: don't edit it by hand. If the walkers change, re-run `node tools/calibrate.js`, `node bench/prior-eval.js` and `node bench/prior-report.js`; if the engine's numbers change, `npm run bench` too.
 - The repo owner is new to HTML/CSS/JS. Keep code simple, comment it well, and explain changes in plain language.

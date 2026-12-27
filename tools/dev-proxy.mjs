@@ -39,5 +39,5 @@ createServer(async (req, res) => {
 }).listen(PORT, '127.0.0.1', () => {
   const env = readEnv();
   console.log(`Proxy on http://localhost:${PORT}`);
-  for (const key of ['OPENROUTER_API_KEY', 'ELEVENLABS_API_KEY']) console.log(`  ${key}: ${env[key] ? 'set' : 'MISSING'}`);
+  for (const key of ['OPENROUTER_API_KEY', 'ELEVENLABS_API_KEY', 'DEEPGRAM_API_KEY']) console.log(`  ${key}: ${env[key] ? 'set' : 'MISSING'}`);
 });

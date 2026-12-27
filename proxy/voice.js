@@ -75,27 +75,32 @@ export function buildElevenLabsRequest(env, text, lang) {
   };
 }
 
-// ---- Voice mode (ForgeHacks): listening and speaking live, both with ElevenLabs -----------------
+// ---- Voice mode (ForgeHacks): listening live (Deepgram) and speaking live (ElevenLabs) -----
 
 export const LIVE_VOICE_ID = 'EkK5I93UQWFDigLMpZcX';     // "James - Husky, Engaging and Bold"
 export const LIVE_TTS_MODEL = 'eleven_flash_v2_5';       // about 0.1 s to the first sound, all 5 languages
 export const LIVE_TTS_FORMAT = 'pcm_24000';              // raw sound the phone can play while it is still arriving
 export const LIVE_LANGS = ['en', 'es', 'fr', 'zh', 'ja'];
 export const LIVE_MAX_CHARS = 400;                       // one sentence at a time
-export const TOKEN_URL = 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe';
-export const LIVE_SESSION_SECONDS = 900;                 // one listening session ends by itself after 15 minutes
+export const TOKEN_URL = 'https://api.deepgram.com/v1/auth/grant';
+export const TOKEN_SECONDS = 60;                         // the pass is only needed to open the line
 
-// true if the proxy has both keys voice mode needs.
+// true if the proxy has both keys voice mode needs. (Without a Deepgram key the phone's own
+// speech recognition does the listening.)
 export function canTalkLive(env) {
   return Boolean(env.OPENROUTER_API_KEY && env.ELEVENLABS_API_KEY);
 }
 
-// A one-time pass that lets the phone stream its microphone straight to ElevenLabs (faster than
-// going through us) without ever seeing our key. It works once and runs out after 15 minutes.
+// A short-lived pass that lets the phone stream its microphone straight to Deepgram (faster than
+// going through us) without ever seeing our key.
 export function buildTokenRequest(env) {
   return {
-    url: `${TOKEN_URL}?max_session_duration_seconds=${LIVE_SESSION_SECONDS}`,
-    init: { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } },
+    url: TOKEN_URL,
+    init: {
+      method: 'POST',
+      headers: { Authorization: `Token ${env.DEEPGRAM_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl_seconds: TOKEN_SECONDS }),
+    },
   };
 }
 

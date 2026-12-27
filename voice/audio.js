@@ -1,35 +1,33 @@
 // voice/audio.js: the ears and the mouth of voice mode.
-//   Ears:  the microphone streams straight to ElevenLabs (Scribe v3 Live), which sends back the
-//          words as they are heard and says when the person has finished their turn.
+//   Ears:  the microphone streams straight to Deepgram (Flux), which sends back the words as
+//          they are heard and says when the person has finished their turn.
 //   Mouth: each sentence is fetched from our proxy and played while it is still arriving.
 // If either service can't be reached, the phone's own speech recognition and voice take over.
 
 import { within } from './agent.js';
 
 const SOUND_STALL_MS = 6000; // no sound for this long: use the phone's own voice
-const STT_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime';
+const STT_URL = 'wss://api.deepgram.com/v2/listen';
 const STT_OPTIONS = {
-  model_id: 'scribe_v3_live',
-  audio_format: 'pcm_16000',
-  commit_strategy: 'turn_prediction',    // knows a pause for thought from the end of a turn
-  end_of_turn_threshold: '0.85',
-  eager_end_of_turn_threshold: '0.6',    // "probably finished": we start on the answer early
-  end_of_turn_silence_ms: '450',         // so a short "yes" doesn't wait for the long silence
-  vad_silence_threshold_secs: '1.2',
-  filter_background_audio: 'true',       // streets, wind, other people talking
-  include_language_detection: 'false',
+  encoding: 'linear16',
+  sample_rate: '16000',
+  eager_eot_threshold: '0.5',   // ASSUMPTION: "probably finished", so we start on the answer early
+  eot_threshold: '0.75',        // ASSUMPTION: surely finished (Deepgram's own default is 0.7)
+  eot_timeout_ms: '3000',       // ASSUMPTION: this long without a word always ends the turn
+  mip_opt_out: 'true',          // Deepgram may not keep these recordings to train on
 };
-const MAX_KEYTERMS = 60;
-const MAX_WAITING_PIECES = 80;           // sound kept while connecting (8 s), so the first words aren't lost
+// The app's language → Deepgram's model and language. English has its own model.
+const STT_MODELS = {
+  en: { model: 'flux-general-en' },
+  es: { model: 'flux-general-multi-v1.5', language_hint: 'es' },
+  fr: { model: 'flux-general-multi-v1.5', language_hint: 'fr' },
+  zh: { model: 'flux-general-multi-v1.5', language_hint: 'zh-CN' },
+  ja: { model: 'flux-general-multi-v1.5', language_hint: 'ja' },
+};
+const MAX_KEYTERMS = 50;
+const MAX_WAITING_PIECES = 100;          // sound kept while connecting (8 s), so the first words aren't lost
 const SPEECH_RATE = 24000;               // must match LIVE_TTS_FORMAT in proxy/voice.js
 const VOICE_LANGS = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', zh: 'zh-CN', ja: 'ja-JP' };
-
-const toBase64 = (buffer) => {
-  const bytes = new Uint8Array(buffer);
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 4096) s += String.fromCharCode(...bytes.subarray(i, i + 4096));
-  return btoa(s);
-};
 
 // ---- Ears -------------------------------------------------------------------------------------
 
@@ -81,42 +79,37 @@ export class Ears {
   hearPiece({ pcm, level }) {
     if (this.closed) return;
     this.on.level(this.muted ? 0 : level);
-    // Muted: send silence (the service hangs up if nothing arrives for 15 s).
+    // Muted: send silence (the service hangs up if nothing arrives).
     const piece = this.muted ? new ArrayBuffer(pcm.byteLength) : pcm;
     if (this.socket && this.socket.readyState === WebSocket.OPEN && this.started) this.send(piece);
     else { this.waiting.push(piece); if (this.waiting.length > MAX_WAITING_PIECES) this.waiting.shift(); }
   }
 
-  send(piece) {
-    this.socket.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: toBase64(piece), commit: false, sample_rate: 16000 }));
-  }
+  // Sound goes as plain bytes, orders as text.
+  send(piece) { this.socket.send(piece); }
 
   // Connects to the live speech service. Throws if it can't.
   async connect() {
     const token = await this.getToken();
     if (this.closed) return;
-    const params = new URLSearchParams({ ...STT_OPTIONS, language_code: this.lang, token });
-    for (const term of this.keyterms.slice(0, MAX_KEYTERMS)) params.append('keyterms', term.slice(0, 48));
+    const params = new URLSearchParams({ ...STT_OPTIONS, ...(STT_MODELS[this.lang] || STT_MODELS.en) });
+    for (const term of this.terms()) params.append('keyterm', term);
     this.started = false;
-    const socket = new WebSocket(`${STT_URL}?${params}`);
+    const socket = new WebSocket(`${STT_URL}?${params}`, ['bearer', token]); // the token travels outside the address
     this.socket = socket;
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => { reject(new Error('timeout')); socket.close(); }, 8000);
       socket.onmessage = ({ data }) => {
         let m;
         try { m = JSON.parse(data); } catch { return; }
-        const type = m.message_type;
-        if (type === 'session_started') {
+        if (m.type === 'Connected') {
           clearTimeout(timer);
           this.started = true;
           this.waiting.splice(0).forEach((piece) => this.send(piece));
           this.on.ready();
           resolve();
-        } else if (type === 'partial_transcript') { if (m.text) { this.retries = 0; this.on.partial(m.text); } }
-        else if (type === 'eager_end_of_turn') this.on.eager(m.text);
-        else if (type === 'turn_resumed') this.on.resumed();
-        else if (type === 'committed_transcript') { if (m.text && m.text.trim()) this.on.final(m.text.trim()); }
-        else if (m.error || /error|exceeded|rejected/.test(type || '')) console.warn('Listening:', type, m.error || '');
+        } else if (m.type === 'TurnInfo') this.hearTurn(m.event, (m.transcript || '').trim());
+        else if (/Error|Warning|ConfigureFailure/.test(m.type || '')) console.warn('Listening:', m.type, m.code || '', m.description || '');
       };
       socket.onclose = () => {
         clearTimeout(timer);
@@ -127,12 +120,23 @@ export class Ears {
     });
   }
 
-  // New place names to listen for (the map has just been made).
+  // What Deepgram says about the person's turn, with all the words of the turn so far.
+  hearTurn(event, text) {
+    if (event === 'TurnResumed') { this.on.resumed(); return; } // they weren't finished after all
+    if (!text) return;
+    this.retries = 0;
+    if (event === 'EndOfTurn') this.on.final(text);
+    else if (event === 'EagerEndOfTurn') this.on.eager(text);
+    else this.on.partial(text); // Update, StartOfTurn
+  }
+
+  // Street and place names to listen for, so they are spelled right.
+  terms() { return this.keyterms.slice(0, MAX_KEYTERMS).map((x) => x.slice(0, 48)); }
+
+  // New names to listen for (the map has just been made).
   listenFor(keyterms) {
     this.keyterms = keyterms;
-    if (this.started && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ message_type: 'update_keyterms', keyterms: keyterms.slice(0, MAX_KEYTERMS).map((x) => x.slice(0, 48)) }));
-    }
+    if (this.started && this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: 'Configure', keyterms: this.terms() }));
   }
 
   // The app's language changed: connect again, listening for the new one.

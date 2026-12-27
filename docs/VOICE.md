@@ -3,7 +3,7 @@
 Made for ForgeHacks. Read `voice/agent.js` first: it holds the rules.
 
 ```
-microphone → worklet.js → ElevenLabs Scribe (WebSocket, one-time token)
+microphone → worklet.js → Deepgram Flux (WebSocket, short-lived token)
                               │ partial / probably finished / finished
                               ▼
                            mode.js → agent.js → POST /converse → OpenRouter

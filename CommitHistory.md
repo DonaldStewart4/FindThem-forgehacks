@@ -6,6 +6,14 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Listening moves from ElevenLabs to Deepgram
+- **Date:** 2026-12-26
+- **What changed:** `voice/audio.js`, `voice/worklet.js`, `proxy/voice.js`, `proxy/worker.js`: voice mode now listens with Deepgram Flux (`flux-general-en` for English, `flux-general-multi-v1.5` for Spanish, French, Chinese and Japanese). The James voice stays on ElevenLabs. Pretend services, tests and documents updated; `sw.js` v53.
+- **Why:** BenStew asked for it.
+- **Decisions:** the phone gets a 60-second pass from our proxy and never sees the key; the pass is not part of the web address. Deepgram is told not to train on the recordings (`mip_opt_out`). The settings for when a person has finished talking are assumptions, to be tuned with real speech.
+- **How it was checked:** `node --test` with two new tests, and `voice-check.mjs` with a pretend Deepgram.
+- **Not done:** never run against the real Deepgram: there is no key yet. Until there is one, the phone's own speech recognition does the listening.
+
 ### Voice mode: the real voice, and two new speech rules
 - **Date:** 2026-12-26
 - **What changed:**

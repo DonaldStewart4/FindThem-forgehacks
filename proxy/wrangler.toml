@@ -2,7 +2,8 @@
 # It has its own name, so the EvoHacks site and its Worker keep running as they are.
 # NO SECRETS HERE. API keys are environment variables of the Worker, set as secrets:
 #   npx wrangler secret put OPENROUTER_API_KEY   (voice mode: the language model)
-#   npx wrangler secret put ELEVENLABS_API_KEY   (voice mode: listening and speaking)
+#   npx wrangler secret put ELEVENLABS_API_KEY   (voice mode: speaking)
+#   npx wrangler secret put DEEPGRAM_API_KEY     (voice mode: listening)
 #   npx wrangler secret put TYPESAFE_API_KEY     (Jev: reads the typed report box)
 # For `npx wrangler dev` on your computer, put them in proxy/.dev.vars instead
 # (copy .dev.vars.example; that file is gitignored).

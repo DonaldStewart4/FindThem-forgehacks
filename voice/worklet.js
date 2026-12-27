@@ -1,7 +1,7 @@
 // voice/worklet.js: runs on the phone's audio thread. Turns the microphone's sound into what the
-// speech service wants: 16,000 samples a second, 16-bit, in pieces of about a tenth of a second.
+// speech service wants: 16,000 samples a second, 16-bit, in pieces of 0.08 seconds.
 const RATE = 16000;
-const PIECE = 1600; // samples in one piece = 0.1 s
+const PIECE = 1280; // samples in one piece = 0.08 s, the size Deepgram asks for
 
 class MicToPcm extends AudioWorkletProcessor {
   constructor() {
