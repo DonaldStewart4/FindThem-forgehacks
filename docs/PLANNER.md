@@ -128,7 +128,7 @@ Events (added to the shared search like any other; the engine ignores types it d
 
 - A searcher's task is their latest `assigned` that is not released, completed or past `expiresAt`. Events are ordered by `at`, then `id`, as the engine does.
 - **`found` ends the search.** The plan comes back with `over: true` and the `found` details; nobody is assigned anything, and each searcher's held task is listed under `released` (no `released` events are needed). The screen shows a pin.
-- **GPS trails (in scope since Nov 22).** A `completed` or `released` event may carry `track`: the 10 m squares of the trail actually walked (`trackFromLatLngs` makes it from GPS points). It then replaces the planned route when the work is scored. Recording on the phone is specified in `docs/PLANNER-MERGE.md`: during an active task only, a point every 10 s, attached to the `completed` event.
+- **GPS trails (in scope since Nov 22).** A `completed` or `released` event may carry `track`: the 10 m squares of the trail actually walked (`trackFromLatLngs` makes it from GPS points). It then replaces the planned route when the work is scored. Recording on the phone is specified in `old-work/docs/PLANNER-MERGE.md`: during an active task only, a point every 10 s, attached to the `completed` event.
 - **Work in progress counts.** Every active assignment's route lowers the map the others are scored on, square by square, by `CLAIM_CREDIT = 0.8` × its detection (ASSUMPTION: not everyone follows the route). The credit fades when the searcher's last update is older than 10 minutes.
 - Because the accounting is per square, a second searcher on the same ground only gains what the first would miss. Shrinking returns are not a special rule; they are the arithmetic.
 - **What is maximized (as built).** Each searcher's *marginal* gain per minute, travel included: what their route would find that everyone else's routes would not. This is search theory's rule for dividing effort: put each bit of effort where the return on it is highest (Koopman; Stone, *Theory of Optimal Search*, 1975). When every task takes the same time it is exactly "maximize the joint chance of finding the person".
@@ -298,7 +298,7 @@ All tunable numbers live in `engine/planner/params.js` with these labels.
 The exact plan comes with the last stage. In outline:
 
 - `engine/index.js`: export `planSearch` and the adapter's helpers; keep `nextSectors` and `routeFor` until the screen has switched.
-- Screen: send `assigned` / `released` / `completed` events, pass searcher positions and mode to the planner, draw options from codes, add the codes' text to `i18n.js` in five languages. Every screen change is logged in `UPDATESBYNATE.md`.
+- Screen: send `assigned` / `released` / `completed` events, pass searcher positions and mode to the planner, draw options from codes, add the codes' text to `i18n.js` in five languages. Every screen change is logged in `old-work/UPDATESBYNATE.md`.
 - `grid.js` (prior session): read `completed` events so the shared map reflects planner coverage; then one flag in the adapter turns off the planner's own update.
 - `INTERFACES.md`: the new events and the `Plan` shape. Needs Ben's OK.
 

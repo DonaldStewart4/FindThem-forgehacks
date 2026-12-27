@@ -1,4 +1,4 @@
-// tests/audit-fixes.test.js — one test per fix from docs/AUDIT.md (Nov 22) that had no test:
+// tests/audit-fixes.test.js — one test per fix from old-work/docs/AUDIT.md (Nov 22) that had no test:
 //   - a finished task fades the map (engine/grid.js completedSearches)
 //   - the emergency number follows where the phone is, not its language (i18n.js detectRegion)
 //   - the street download gives up on a server that never answers (data.js fetchOverpass)

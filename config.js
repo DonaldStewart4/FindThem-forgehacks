@@ -2,7 +2,7 @@
 //
 // FIREBASE_DB_URL: the address of the Firebase Realtime Database that holds shared searches.
 // It is NOT a secret (every visitor's browser uses it), so it's fine to commit. What keeps
-// data safe are the database rules in firebase-rules.json. See README.md → "Set up live sharing".
+// data safe are the database rules in firebase-rules.json. See old-work/README.md → "Set up live sharing".
 //
 // Leave it empty and the app still works: searches just stay on one phone, and share links
 // carry the case in the link itself (the same map, but no live updates).

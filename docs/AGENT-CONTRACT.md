@@ -379,7 +379,7 @@ Scored on commit `4c3a77f`, after all tuning, with nobody having looked at the c
 
 ### The honest number, round 2: blind-2 (150 reports), scored once on Nov 22
 
-Scored after the caution rules and the blind-test category fixes, on commit `3bc7fdb`. The street corners were filled with `findIntersections` on the demo map. Full tables are in `bench/blind-2-results.md`; the summary is in `docs/REPORT-2026-11-22.md`.
+Scored after the caution rules and the blind-test category fixes, on commit `3bc7fdb`. The street corners were filled with `findIntersections` on the demo map. Full tables are in `bench/blind-2-results.md`; the summary is in `old-work/docs/REPORT-2026-11-22.md`.
 
 | blind-2 (150) | Right | Empty | Wrong | Dangerous |
 |---|---|---|---|---|

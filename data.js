@@ -559,7 +559,7 @@ export async function searchPlaces(query, { limit = 5, near = null, lang = '' } 
   }
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   const results = await res.json();
-  return results.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), label: r.display_name }));
+  return results.map((r) => ({ lat: Number(r.lat), lng: Number(r.lon), label: r.display_name, street: r.category === 'highway' }));
 }
 
 // Marks an error as "no connection" (fetch itself failed), so the screen can say

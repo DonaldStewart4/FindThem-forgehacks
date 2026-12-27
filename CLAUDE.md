@@ -1,84 +1,60 @@
-# FindThem: notes for AI agents
+# FindThem (ForgeHacks): notes for AI agents
 
-EvoHacks II project (theme: social good). **Deadline: Sun Nov 22, 2026, 12:00 pm.** Code freeze 9:30 am; submit by 11:00 am.
+A phone web app that helps family and neighbors search for a missing person with dementia. This repo is the **ForgeHacks** version. It started as a copy of the EvoHacks II project (first commit, tag `evohacks-baseline`). **Due around midday Pacific, Sun Dec 27, 2026.**
 
 ## Read first
-1. `ShortPlan.md`: a 2-minute read of what the software is, who it's for, what it is NOT, and what must work by the deadline.
-2. `PLAN.md`: the merged build plan (original build prompt + EvoHacks II game plan + the team's planning doc). Scope, team, file layout, schedule.
-3. `INTERFACES.md`: the contract between screen and engine.
-4. `CommitHistory.md`: every decision so far and a detailed log of each commit.
-5. `NATHAN.md`: Nathan's to-do list (TypeSafe key, Jev tuning, phone tests, UI review, tests).
-   - **Nathan's four branches (`prior-v2`, `planner`, `integrity`, `agent-contract`) were merged into `main` on Nov 22.** Their design notes:
-     - `docs/PRIOR-V2.md`: the engine rewrite (the map).
-     - `docs/PLANNER.md`: the search planner (who searches where); `docs/PLANNER-MERGE.md` lists screen work still open.
-     - `docs/AGENT-CONTRACT.md`: what an AI agent may read or propose, and the report box's safety layer; `docs/REPLIES.md`: the `/say` route.
-     - `docs/INTEGRITY-REPORT.md`: the database rules and checked events.
-     - `BEN.md` and `UPDATESBYNATE.md`: every change made to BenStew's screen files, why, and what is left for him.
-6. `README.md`: what the app is, who built what, how AI was used, setup and deploy. `ROADMAP.md`: future plans. **Don't build roadmap items**, and don't add placeholder code or fake buttons for them.
+1. `README.md`: what it is, what is new, limits, credits.
+2. `docs/VOICE.md`: voice mode and the rules that must stay true.
+3. `PLAN.md`: what is done and what is left.
+4. `INTERFACES.md`: the contract between the screen and the engine. `docs/PRIOR-V2.md` and `docs/PLANNER.md`: the map and the route planner. `docs/AGENT-CONTRACT.md`: the report box.
+5. `old-work/` is history from EvoHacks. Don't edit it and don't follow its plans. The old repo and its live site must stay as they are.
 
-## Team: who writes what
-The team is **two people: BenStew and Nathan.** "Jev" is **not a person**: it's TypeSafe AI's Jev model, used only in the report box (see below).
-- **BenStew** (repo owner, the person in Claude Code sessions here):
-  - **Screen + hosting**, with AI help. Files: `index.html`, `style.css`, `app.js`, `data.js`, `sync.js`, `report.js`, `quickread.js`, `proxy/`, `i18n.js`, `sw.js`, `manifest.json`, `icons/`, `lib/`. Also researches hosting, the AI provider and security.
-  - **The first engine** (`engine/`: `graph.js`, `sim.js`, `grid.js`, `routes.js`, `index.js`), built with Claude Code at BenStew's request. The official EvoHacks 2 rules *encourage* AI use (see "Event rules" below), so the earlier "AI must not write engine code" rule is dropped. Disclose it honestly in the README and Devpost.
-- **Nathan**: **tests, debugging, speed and reliability** (`tests/`, `bench/`), plus tuning the Jev questions in `proxy/jev.js` with real reports. AI may help write tests; Nathan reviews them and must be able to explain them.
-  - **Since Nov 22 (merged into `main`): the engine too.** Nathan rewrote the prior with Claude Code ("prior v2": `engine/surface.js`, `sim.js`, `prior.js`, `grid.js`, `params.js`, `host.js`, `worker.js`, plus `tools/calibrate.js` and `bench/prior-eval.js`). `docs/PRIOR-V2.md` is the design, `bench/prior-report.md` the evaluation. Changes he made to BenStew's screen files are listed in `BEN.md`.
-  - **Also Nathan's, built with Claude Code on Nov 22:** the search planner (`engine/planner/`), event integrity (`firebase-rules.json`, the checks in `sync.js`), the report box's safety layer (`proxy/jev.js`, `quickread.js`, `replies.js`, `proxy/say.js`) and its blind tests (`bench/eval.js`).
-- `INTERFACES.md` is the contract between the parts. Change it only when BenStew and Nathan agree.
-- The real engine is integrated: `app.js` imports `engine/index.js`. (`engine/fake.js` was a dev-only stand-in and was deleted at integration.)
+## Team
+**BenStew** (repo owner, the person in these sessions) and **Nathan**. "Jev" is not a person: it's TypeSafe AI's model behind the typed report box. Who works on which files is in `PLAN.md`.
 
-## Where things stand
-`PLAN.md` → "Status" lists what's done and what's left. Update it when something ships.
-
-## Event rules (official EvoHacks 2 rules, posted Nov 21)
-- **Fresh code only:** everything is made between Nov 21 9:00 AM PST and Nov 22 12:00 PM PST. Open-source libraries, frameworks and APIs are fine.
-- **AI is encouraged:** "leverage existing technologies, APIs, and AI".
-- **Submit on Devpost:** a clear project description and setup instructions, a link to the **public** repo, and a **2–3 minute video demo**.
-- **Judging (25% each):** Impact & Utility, Technical Execution (code quality, performance), Creativity, Presentation (video + docs).
-- Teams of up to 4, ages 13+.
+## ForgeHacks rules
+- Clean, respectful, school-appropriate content.
+- **Say clearly what was made before ForgeHacks** (README and Devpost), and never present EvoHacks work as new.
+- Credit everything that helped, with links, in the README's "References and credits": AI models, data, research, services, code. A new outside thing gets added there in the same commit.
+- One Devpost submission.
 
 ## Must not be forgotten
-- **The benchmark is done** (`bench/benchmark.js`, `npm run bench`; results in the README and `bench/results.md`). Re-run it and update both tables if the engine's numbers change.
-- Must-haves by the deadline: routes for searchers, messaging between searchers, the voice/text report box, share link, police hand-off sheet, offline PWA, all 5 languages (en/es/fr/zh/ja), Demo button.
-- **Never call the report box a "chatbot"** anywhere in the UI. Jev only turns a report into a draft the person confirms; it never sets probabilities, and nothing unconfirmed reaches the engine. Jev answers multiple-choice questions with a confidence; answers below `MIN_CONFIDENCE` are left empty for the person to fill in. When Jev can't answer, `quickread.js` fills the same draft with simple word rules on the phone; the same confirm step applies.
-- Demo and tuning area: **Fremont, CA** (Central Park / Lake Elizabeth). Skip `waterway=pressurised` (underground pipes) when finding creeks.
-- **Real-case data and privacy.** `docs/research/` holds 161 real news-reported cases. The research files with source URLs (`cases.csv`, `cases2.csv`, `cases.geojson`, `sources-private.csv`) are git-ignored and must **never** be committed: the URLs often contain the missing person's name and this repo is public. Commit only `docs/research/cases-public.csv`, made by `node tools/make-public-cases.js`. Use the cases **only as a held-out check** (`bench/real-cases.js`), never for calibration.
+- **Only the person's own yes changes a shared search.** The AI proposes, the phone reads it back from a fixed template, and code on the phone judges the answer (`voice/agent.js`). Never give the AI a way to confirm.
+- The AI never sets a probability, and no AI sentence is spoken without `guardSentence()`.
+- The call-emergency-services bar never leaves the screen.
+- **Never call the report box a "chatbot"** in the UI. The report box keeps its rule: nothing is added until the person checks it and taps.
+- **Real-case data and privacy.** The files with source links (`cases.csv`, `cases2.csv`, `cases.geojson`, `sources-private.csv`) are git-ignored and must **never** be committed: links often contain the missing person's name and this repo is public. Only `docs/research/cases-public.csv` is public. Use the cases only as a held-out check, never for tuning.
+- Demo and tuning area: **Fremont, CA**. Skip `waterway=pressurised` (underground pipes) when finding creeks.
 
 ## Every commit
-- Add an entry to the top of the Log in `CommitHistory.md` **in the same commit**, using the template in that file.
-- If a decision changes, add a new entry that says so and update the "Project context" section. Don't rewrite old entries.
-- **Keep `ShortPlan.md` in sync with the product.** When a change affects who the app is for, what it does, what it is NOT, or the must-have / after-the-core lists, update `ShortPlan.md` in the same commit. Tick its checkboxes as features start working. Not needed for code-only commits. Keep it a 2-minute read (~600 words by `wc -w`, mostly bullets, light on the how).
-- Work that isn't committed yet goes under "Uncommitted" in the Log.
-- Commit locally. Push only when the user asks.
-- AI use is disclosed openly. Naming Claude or other tools in the repo is fine. Don't add co-author or attribution lines to commits.
+- Add an entry to the top of the Log in `CommitHistory.md` in the same commit: what, why, decisions, how it was checked, what isn't done.
+- Tick or add items in `PLAN.md` when something ships.
+- Commit locally. **Push only when the user asks.**
+- AI use is disclosed openly in the README. Don't add co-author or attribution lines to commits.
 
 ## Code rules
-- Plain HTML, CSS and vanilla JavaScript. No frameworks, no build step, no npm packages at runtime.
-- Online parts are only these two, and the prediction always runs on the phone:
-  - **Firebase Realtime Database** for the shared search (case, events, messages, and each searcher's latest position for the map), used through its REST API (`fetch` + `EventSource`) in `sync.js`, with no SDK. Supabase is the fallback.
-  - **A tiny Cloudflare Worker** (`proxy/`) that holds the API keys as environment variables (Worker secrets): Jev (TypeSafe) to turn a report into a `ReportDraft`, and, optional, Deepgram (speech → text, all 5 languages) and ElevenLabs (reading the form back aloud, **English only**) for the voice bot. If a voice key is missing, the app falls back to the phone's own speech recognition and doesn't speak. No FastAPI or other server.
-    - The same Worker has a `/say` route (`proxy/say.js`, `docs/REPLIES.md`): a text LLM may re-word the app's short reply lines, and `replies.js` `checkReply` holds every number, place and direction to the app's data. The key (`LLM_API_KEY`) is optional and **not set**: without it, and on any failed check, the app shows the fixed templates in `replies.js`. Generated text is shown or spoken only; it never becomes an event.
-- **Never put an API key in the website's code** or commit one to the repo.
-- Engine code is pure and deterministic (seeded random numbers, no DOM), so every phone computes the same map from the same inputs and events. Tests run with `node --test`.
-- Every tunable engine number is labeled **DATA**, **EXPERT** or **ASSUMPTION** with its source (`engine/params.js`, `engine/prior.js`). Fitted values live in `engine/calibrated.js`, which `tools/calibrate.js` writes: don't edit it by hand. If the walkers change, re-run `node tools/calibrate.js`, `node bench/prior-eval.js` and `node bench/prior-report.js`.
-- The app runs the engine in a Web Worker (`engine/worker.js`) with a fallback to the page. New engine files must be added to `SHELL_FILES` in `sw.js`.
-- The repo owner is new to HTML/CSS/JS. Keep code simple, comment it well, and briefly explain changes in plain language.
-- Overpass, Nominatim and IndexedDB code lives in `data.js`. All UI text lives in `i18n.js` in all five languages; never hard-code UI text elsewhere.
-- Tunable numbers are named constants at the top of engine files (see the labels rule above).
-- Libraries live in `/lib`. Don't load scripts from a CDN.
-- OSM tile usage policy: only cache tiles the user has viewed. Never bulk-download or prefetch tiles.
-- Mobile-first: big tap targets, high contrast, small page weight. Always show "call emergency services first".
-- When app files change, bump the cache version at the top of `sw.js`.
+- Plain HTML, CSS and vanilla JavaScript. No frameworks, no build step, no npm packages at runtime. Libraries live in `/lib`, never a CDN.
+- What is online, and nothing else: Firebase (shared searches, `sync.js`), our Cloudflare Worker (`proxy/`), ElevenLabs' listening socket (opened by the phone with a one-time token), and OpenStreetMap's tiles, Overpass and Nominatim. The prediction always runs on the phone.
+- **Never put an API key in the website's code** or commit one. Keys are Worker secrets, or in `proxy/.dev.vars` on your own computer (git-ignored). Don't print them.
+- Engine code is pure and deterministic, so every phone computes the same map. Every tunable number is labeled **DATA**, **EXPERT** or **ASSUMPTION**. `engine/calibrated.js` is written by `tools/calibrate.js`: don't edit it by hand. If the walkers change, re-run `node tools/calibrate.js`, `node bench/prior-eval.js` and `node bench/prior-report.js`; if the engine's numbers change, `npm run bench` too.
+- The repo owner is new to HTML/CSS/JS. Keep code simple, comment it well, and explain changes in plain language.
+- All UI text, including what the voice reads back, lives in `i18n.js` in all five languages (en/es/fr/zh/ja).
+- New app files go into `SHELL_FILES` in `sw.js`. When app files change, bump the cache version at its top.
+- OSM tiles: only cache tiles the user has viewed. Never prefetch.
+- Mobile first: big tap targets, high contrast.
 
 ## Running it
 ```bash
 python3 -m http.server 8000
 ```
-Open http://localhost:8000. Service workers only work on localhost or HTTPS.
+```bash
+node tools/dev-proxy.mjs
+```
+Open http://localhost:8000/?proxy=http://localhost:9100. Without keys, use `node tools/mock-voice.mjs` and port 9101.
 
 ```bash
 node --test
 ```
-Runs the tests (Nathan's `tests/`).
+A whole spoken conversation in headless Chrome: `tools/browser/voice-check.mjs` (its header says what to start first).
 
-Note: the repo owner's global git ignore lists `CLAUDE.md`. The file was force-added once (`git add -f`) and is tracked normally now.
+Note: the repo owner's global git ignore lists `CLAUDE.md`; it is tracked here because it was added with `git add -f`.

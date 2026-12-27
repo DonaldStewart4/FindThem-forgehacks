@@ -3,9 +3,13 @@
 # For the deployed Worker, set the same names with `npx wrangler secret put <NAME>` instead.
 # Leave a voice key empty and the app simply uses the phone's own voice input / no read-back.
 
+# Voice mode (ForgeHacks) needs these two:
+OPENROUTER_API_KEY=
+ELEVENLABS_API_KEY=
+
+# Optional extras from EvoHacks:
 TYPESAFE_API_KEY=
 DEEPGRAM_API_KEY=
-ELEVENLABS_API_KEY=
 # ELEVENLABS_VOICE_ID=JBFqnCBsd6RMkjVDRZzb
 ALLOWED_ORIGIN=*
 

@@ -1,4 +1,33 @@
-# FindThem report-box proxy (Jev)
+# FindThem proxy
+
+A tiny Cloudflare Worker that holds the API keys, so they are never in the website. It does two jobs: **voice mode** (new for ForgeHacks) and the **report box** (Jev, from EvoHacks).
+
+## Voice mode
+
+| Route | Service | What it does |
+|---|---|---|
+| `GET /live` | none | `{ "live": true }` if both keys are set |
+| `POST /live-token` | ElevenLabs | A one-time token, so the phone can stream its microphone to ElevenLabs without seeing the key |
+| `POST /converse` | OpenRouter | The conversation → words and app actions, streamed. The prompt and the list of actions are in `converse.js`, not on the phone |
+| `POST /live-speak` | ElevenLabs | One checked sentence → sound, streamed |
+
+Two keys, as Worker secrets:
+
+```bash
+npx wrangler secret put OPENROUTER_API_KEY
+```
+
+```bash
+npx wrangler secret put ELEVENLABS_API_KEY
+```
+
+Set a spending limit on the OpenRouter key (openrouter.ai → Keys). The Worker also limits each visitor to 150 voice requests and 8 new conversations a minute.
+
+Settings in `wrangler.toml`: `ALLOWED_ORIGIN` (your site), and, if you want to change them, `OPENROUTER_MODEL` and `ELEVENLABS_LIVE_MODEL`.
+
+On your own computer: put the keys in `proxy/.dev.vars` and run `node tools/dev-proxy.mjs`. No keys at all: `node tools/mock-voice.mjs` pretends to be both services.
+
+# The report box (Jev)
 
 A tiny Cloudflare Worker (free tier) that turns a typed or spoken report into a `ReportDraft` JSON (see `INTERFACES.md` section 5). It asks **Jev**, TypeSafe AI's model, and holds the TypeSafe API key so the key is never in the website.
 
@@ -20,7 +49,9 @@ Any answer below `MIN_CONFIDENCE` (0.5) is left empty, so the person fills it in
 
 **Benchmark mode (local only).** `npx wrangler dev --var DEBUG_ANSWERS:1 --var RATE_LIMIT:1000` makes the local proxy also return Jev's raw answers (`_jev`) and lifts the per-IP limit, so `bench/eval.js --reader proxy` can save them in `bench/jev-answers.json` and `--reader replay` can re-score safety-rule changes without new calls. Never set `DEBUG_ANSWERS` in production. The person always checks the draft and taps the button before anything reaches the map.
 
-## Optional voice bot: Deepgram + ElevenLabs
+## Older voice routes: Deepgram + ElevenLabs
+
+From EvoHacks. They only serve the report box; voice mode doesn't use them.
 
 `voice.js` adds three routes, used only if their keys are set:
 
@@ -49,7 +80,7 @@ For `npx wrangler dev` on your own computer, copy `.dev.vars.example` to `.dev.v
 Test after deploying (replace the address; should print `{"listen":true,"speak":true}`):
 
 ```bash
-curl https://findthem-proxy.<you>.workers.dev/voice -H 'Origin: https://donaldstewart4.github.io'
+curl https://findthem-forge-proxy.<you>.workers.dev/voice -H 'Origin: https://donaldstewart4.github.io'
 ```
 
 ## Deploy (about 10 minutes)
@@ -80,13 +111,13 @@ curl https://findthem-proxy.<you>.workers.dev/voice -H 'Origin: https://donaldst
 
    The first time, it asks you to register a **workers.dev subdomain** for your account (a public name, once per account). Ours is `findthem-evohacks`. A new subdomain can take a few minutes to start answering.
 
-6. Wrangler prints the address, like `https://findthem-proxy.<you>.workers.dev`. Put it in `PROXY_URL` in `config.js`. **Ours is live at `https://findthem-proxy.findthem-evohacks.workers.dev`** (Deepgram and ElevenLabs keys set; TypeSafe key still to come). Without the TypeSafe key, `POST /` answers `500 no_key` and the app fills in the form with its backup word rules (`quickread.js`) instead.
+6. Wrangler prints the address, like `https://findthem-forge-proxy.<you>.workers.dev`. Put it in `PROXY_URL` in `config.js`. **Ours is live at `https://findthem-proxy.findthem-evohacks.workers.dev`** (Deepgram and ElevenLabs keys set; TypeSafe key still to come). Without the TypeSafe key, `POST /` answers `500 no_key` and the app fills in the form with its backup word rules (`quickread.js`) instead.
 7. `ALLOWED_ORIGIN` in `wrangler.toml` is already `https://donaldstewart4.github.io`, so only the live site can use the proxy. To test from `localhost`, set it to `"*"` temporarily and deploy again.
 
 Test it (English, then try Spanish, French, Chinese and Japanese; Jev's language support isn't documented):
 
 ```bash
-curl -X POST https://findthem-proxy.<you>.workers.dev -H 'Content-Type: application/json' -H 'Origin: https://donaldstewart4.github.io' -d '{"text":"I think I saw him by Lake Elizabeth 10 minutes ago, blue coat, walking east","lang":"en","context":{"places":[{"name":"Lake Elizabeth","lat":37.5487,"lng":-121.9637}]}}'
+curl -X POST https://findthem-forge-proxy.<you>.workers.dev -H 'Content-Type: application/json' -H 'Origin: https://donaldstewart4.github.io' -d '{"text":"I think I saw him by Lake Elizabeth 10 minutes ago, blue coat, walking east","lang":"en","context":{"places":[{"name":"Lake Elizabeth","lat":37.5487,"lng":-121.9637}]}}'
 ```
 
 ## Limits

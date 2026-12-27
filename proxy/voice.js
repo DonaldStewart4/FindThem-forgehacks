@@ -74,3 +74,48 @@ export function buildElevenLabsRequest(env, text, lang) {
     },
   };
 }
+
+// ---- Voice mode (ForgeHacks): listening and speaking live, both with ElevenLabs -----------------
+
+export const LIVE_VOICE_ID = 'EkK5I93UQWFDigLMpZcX';     // "James - Husky, Engaging and Bold"
+export const LIVE_TTS_MODEL = 'eleven_flash_v2_5';       // about 0.1 s to the first sound, all 5 languages
+export const LIVE_TTS_FORMAT = 'pcm_24000';              // raw sound the phone can play while it is still arriving
+export const LIVE_LANGS = ['en', 'es', 'fr', 'zh', 'ja'];
+export const LIVE_MAX_CHARS = 400;                       // one sentence at a time
+export const TOKEN_URL = 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe';
+export const LIVE_SESSION_SECONDS = 900;                 // one listening session ends by itself after 15 minutes
+
+// true if the proxy has both keys voice mode needs.
+export function canTalkLive(env) {
+  return Boolean(env.OPENROUTER_API_KEY && env.ELEVENLABS_API_KEY);
+}
+
+// A one-time pass that lets the phone stream its microphone straight to ElevenLabs (faster than
+// going through us) without ever seeing our key. It works once and runs out after 15 minutes.
+export function buildTokenRequest(env) {
+  return {
+    url: `${TOKEN_URL}?max_session_duration_seconds=${LIVE_SESSION_SECONDS}`,
+    init: { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY } },
+  };
+}
+
+// One sentence → sound. `before` is the sentence said just before it, so the tone carries on.
+export function buildLiveSpeechRequest(env, text, lang, before = '') {
+  const voice = env.ELEVENLABS_LIVE_VOICE_ID || LIVE_VOICE_ID;
+  const body = {
+    text: String(text).slice(0, LIVE_MAX_CHARS),
+    model_id: env.ELEVENLABS_LIVE_MODEL || LIVE_TTS_MODEL,
+    language_code: LIVE_LANGS.includes(lang) ? lang : 'en',
+    // A bit steadier and slower than usual: this voice talks to frightened people.
+    voice_settings: { stability: 0.55, similarity_boost: 0.8, style: 0, speed: 0.98 },
+  };
+  if (before) body.previous_text = String(before).slice(-LIVE_MAX_CHARS);
+  return {
+    url: `${ELEVENLABS_URL}${encodeURIComponent(voice)}/stream?output_format=${LIVE_TTS_FORMAT}`,
+    init: {
+      method: 'POST',
+      headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  };
+}

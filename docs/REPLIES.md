@@ -1,6 +1,6 @@
 # Replies: what the search leader says (POST /say)
 
-Branch `agent-contract`. Owner: Nathan. Built Nov 22 from `docs/INTAKE-SPEC.md`, with one change from Nathan.
+Branch `agent-contract`. Owner: Nathan. Built Nov 22 from `old-work/docs/INTAKE-SPEC.md`, with one change from Nathan.
 
 ## The change to the spec
 

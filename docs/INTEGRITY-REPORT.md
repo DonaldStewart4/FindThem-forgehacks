@@ -34,7 +34,7 @@ Branch `integrity`, 2026-11-22. Written for Nathan, to read in the morning. Shor
 - The engine ignores it.
 
 ### Two assumptions you may want to change
-- **`travel`:** `'walking' | 'car' | 'bus' | 'unknown'`, from the chips in `docs/INTAKE-SPEC.md` ("Walking · Maybe car · Maybe bus · Not sure").
+- **`travel`:** `'walking' | 'car' | 'bus' | 'unknown'`, from the chips in `old-work/docs/INTAKE-SPEC.md` ("Walking · Maybe car · Maybe bus · Not sure").
 - **`description`:** plain text ≤ 300. The spec says "color chips + free text"; no structure was defined. If the intake session wants `{ top, text }`, change the rule in all three places; the table will show any mismatch.
 - Both are also allowed as optional fields of the case itself, so a case can be created with them.
 
@@ -97,7 +97,7 @@ firebase emulators:exec --only database --project demo-findthem \
 - **Not tested on the real Firebase database.** The emulator is Google's own rules engine, so this should match. Still do the planned test on the real database before publishing: deploy the rules, then two phones.
 - **`sync.js` itself never talked to the emulator.** sync.js builds URLs without `?ns=`; the scenarios use raw HTTP. sync.js was tested end to end against the mock only.
 - **The live-stream format for multi-path PATCHes from real Firebase wasn't seen.** `applyChange` handles both "patch with `a/b` keys" and separate puts.
-- **Screen work** (`app.js`, `i18n.js`, `sw.js`) is listed in `UPDATESBYNATE.md`:
+- **Screen work** (`app.js`, `i18n.js`, `sw.js`) is listed in `old-work/UPDATESBYNATE.md`:
   - show the version warning
   - send `caseUpdate` when a case field is corrected after sharing, and use `caseDoc` from sync
   - a "Found" button that sends `found` and ends the search

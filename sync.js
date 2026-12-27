@@ -123,7 +123,7 @@ const SECTOR_RE = /^r[0-9]{1,3}c[0-9]{1,3}$/;
 const TASK_RE = /^[0-9A-Za-z:_-]{1,64}$/;
 const CID_RE = /^[0-9A-Za-z_.:-]{1,64}$/;
 const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-// How they may be travelling (docs/INTAKE-SPEC.md: Walking · Maybe car · Maybe bus · Not sure).
+// How they may be travelling (old-work/docs/INTAKE-SPEC.md: Walking · Maybe car · Maybe bus · Not sure).
 export const TRAVEL = ['walking', 'car', 'bus', 'unknown'];
 // The case fields a 'caseUpdate' event may change, and what "cleared" means for the ones that
 // can be cleared (Firebase can't store null or [], so a cleared value is simply left out).
@@ -247,7 +247,7 @@ const CASE_FIELDS = {
   startedAt: TIME,
   engineVersion: match(VERSION_RE),
   travel: oneOf(TRAVEL),
-  description: str(LIMITS.TEXT_MAX), // what they are wearing (docs/INTAKE-SPEC.md)
+  description: str(LIMITS.TEXT_MAX), // what they are wearing (old-work/docs/INTAKE-SPEC.md)
 };
 const CASE_REQUIRED = ['lastSeen', 'minutes', 'mobility', 'seed', 'createdAt', 'engineVersion'];
 

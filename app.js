@@ -16,6 +16,8 @@
 //   9.   Report box: type or say a report; report.js asks the proxy (which asks Jev) to fill in the
 //        sighting form (or a message). Nothing is added until the person checks it and
 //        taps the button. The LLM never touches the probabilities.
+//   9b.  Voice mode: a live conversation that can use every part of the app (voice/). Anything
+//        that changes the search is read back and waits for the person's own yes.
 //   10.  Offline: sw.js keeps the app and viewed map tiles on the phone; "Save my home area"
 //        downloads the streets around home ahead of time; a blue dot shows your own GPS
 //        position (GPS works without cell signal).
@@ -33,6 +35,8 @@ import * as i18n from './i18n.js';
 import { t } from './i18n.js';
 // The prediction engine (engine/index.js lists what it provides).
 import * as engine from './engine/index.js';
+// Voice mode: talk to the app and it does things (voice/, new for ForgeHacks).
+import { createVoiceMode } from './voice/mode.js';
 
 // ---- Settings ---------------------------------------------------------------------
 
@@ -113,6 +117,10 @@ const state = {
   versionMismatch: false,  // this shared search was started on another engine version
   sharedCase: null,        // the shared case as the database has it (with every correction applied)
   caseSnapshot: null,      // the case form as last shown, to spot what I changed since
+  voiceTap: null,          // { lat, lng } the last point tapped for voice mode ("tap the spot")
+  onVoiceTap: null,        // what to do with that tap
+  tab: 'details',          // the part of the panel that is open: 'search', 'team' or 'details'
+  messagesSeen: 0,         // how many messages were there when the Team tab was last open
   leaderSaid: null,        // { intent, data } of the search leader's line, to redo it in a new language
 };
 
@@ -233,6 +241,18 @@ const els = {
   progressText: $('progress-text'),
   progressFill: $('progress-fill'),
   legend: $('legend'),
+  legendBody: $('legend-body'),
+  legendToggle: $('legend-toggle'),
+  tabs: $('tabs'),
+  teamDot: $('tab-team-dot'),
+  paneSearch: $('pane-search'),
+  paneTeam: $('pane-team'),
+  paneDetails: $('pane-details'),
+  startCard: $('start-card'),
+  startTalk: $('start-talk'),
+  startHint: $('start-hint'),
+  settingsRow: $('settings-row'),
+  voicePrivacy: $('voice-privacy'),
   familiarList: $('familiar-list'),
   addFamiliar: $('add-familiar'),
   run: $('run'),
@@ -259,7 +279,7 @@ const els = {
 const map = L.map('map', { preferCanvas: true, zoomControl: true }).setView(DEMO_LOCATION, 15);
 
 // OpenStreetMap tiles. Tiles are only fetched for what the user actually looks at.
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
@@ -267,6 +287,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 // A map "pane" for the likely-area picture: above the tiles, below the street lines.
 map.createPane('likely');
 map.getPane('likely').style.zIndex = 350;
+map.getPane('likely').style.mixBlendMode = 'multiply'; // like a highlighter: street names stay readable through it
 
 // Layers we draw on top of the tiles (bottom to top).
 const layers = {
@@ -284,6 +305,7 @@ const layers = {
   pins: L.layerGroup().addTo(map),      // last-seen point, familiar places, sighting draft, home
   others: L.layerGroup().addTo(map),    // the other searchers' positions (green dots)
   me: L.layerGroup().addTo(map),        // my own GPS position (blue dot)
+  voice: L.layerGroup().addTo(map),     // the ring around what the voice is talking about
 };
 
 // A small square or round marker with text in it.
@@ -371,7 +393,8 @@ function drawDirectionArrow() {
   // No arrow before there's a last-seen point, or while one is being placed. Once the map
   // is made, the arrow is only shown while "What you know" is open (it crowded the map).
   if (!state.lastSeen || state.mode === 'lastSeen') return;
-  if (state.prediction && !els.caseInputs.open) return;
+  if (state.prediction && (!els.caseInputs.open || state.tab !== 'details')) return;
+  if (document.body.classList.contains('voice-on')) return; // in voice mode the direction is asked for out loud
 
   const dir = els.direction.value;
   dirMarker = L.marker(state.lastSeen, {
@@ -460,7 +483,7 @@ map.on('layeradd', (e) => {
   if (layer.options.draggable || layer.options.interactive === false) return; // the direction arrow; decorations
   layer.tapsThrough = true; // a layer can be added again: listen only once
   layer.on('click', (ev) => {
-    if (state.mode !== 'sighting' && state.mode !== 'found') return;
+    if (!['sighting', 'found', 'voice'].includes(state.mode)) return;
     const at = ev.latlng || layer.getLatLng();
     placeAt({ lat: at.lat, lng: at.lng });
   });
@@ -498,6 +521,10 @@ function placeAt(point, label = '') {
   } else if (state.mode === 'found') {
     setMode(null);
     reportFound(point);
+  } else if (state.mode === 'voice') {
+    setMode(null);
+    markVoicePlace(point);
+    if (state.onVoiceTap) state.onVoiceTap(point);
   }
   drawPins();
 }
@@ -509,12 +536,44 @@ function placeAt(point, label = '') {
 //     search 🔍" and pulses (tapping it again cancels)
 function setMode(mode) {
   state.mode = mode;
-  if (mode === 'lastSeen' || mode === 'familiar') els.caseInputs.open = true; // their buttons are inside
+  if (mode === 'lastSeen' || mode === 'familiar') { showTab('details'); els.caseInputs.open = true; } // their buttons are inside
   renderModeUI();
 }
 
 // The text each mode shows in the blue bar.
-const MODE_PROMPTS = { lastSeen: 'tapLastSeenOrSearch', familiar: 'tapFamiliarOrSearch', sighting: 'tapSighting', home: 'homeTapPrompt', found: 'tapFound' };
+const MODE_PROMPTS = { lastSeen: 'tapLastSeenOrSearch', familiar: 'tapFamiliarOrSearch', sighting: 'tapSighting', home: 'homeTapPrompt', found: 'tapFound', voice: 'tapVoice' };
+
+// ---- Tabs: one part of the panel at a time -------------------------------------------------
+//   search  = where to look and which route to take
+//   team    = reports, messages and sharing
+//   details = what you know, settings, home area, the police sheet
+// Before there is a map there is nothing to search, so only the details show, with no tabs.
+function showTab(name) {
+  const ready = Boolean(state.prediction);
+  state.tab = ready ? name : 'details';
+  els.tabs.hidden = !ready;
+  els.startCard.hidden = ready;
+  els.handoff.hidden = !ready;
+  // The Demo is offered right at the start; later it moves down to the settings.
+  (ready ? els.settingsRow : els.startCard).append(els.demo);
+  for (const [id, pane] of [['search', els.paneSearch], ['team', els.paneTeam], ['details', els.paneDetails]]) {
+    const changed = pane.hidden === (id === state.tab);
+    pane.hidden = id !== state.tab;
+    if (changed && !pane.hidden) document.getElementById('panel-body').scrollTop = 0;
+  }
+  for (const button of els.tabs.children) button.setAttribute('aria-selected', String(button.dataset.tab === state.tab));
+  renderTeamDot();
+  drawDirectionArrow(); // the arrow only shows while the details are open
+}
+
+// A small number on "Team" when messages arrived while another tab was open.
+function renderTeamDot() {
+  const count = state.prediction ? currentEvents().filter((e) => e.type === 'message').length : 0;
+  if (state.tab === 'team' || count < state.messagesSeen) state.messagesSeen = count;
+  const fresh = count - state.messagesSeen;
+  els.teamDot.hidden = fresh < 1;
+  els.teamDot.textContent = String(fresh);
+}
 
 // Full-screen panel on phones (see the panel button). Anything that needs a tap on the map
 // (last-seen point, familiar place, sighting, home) brings the map back.
@@ -566,6 +625,7 @@ let statusTimer = null;
 function showStatus(text, { error = false, sticky = false } = {}) {
   clearTimeout(statusTimer);
   els.status.textContent = text;
+  if (error) lastProblem = text;
   els.status.classList.toggle('error', error);
   els.status.hidden = false;
   if (!error && !sticky) statusTimer = setTimeout(() => { els.status.hidden = true; }, 4000);
@@ -842,8 +902,8 @@ async function runPrediction({ useDemoData = false, keepClock = false } = {}) {
     layers.focus.clearLayers();
     showRouteLayers(true);
     await recompute();
-    els.firstSteps.open = false; // first steps are done once a search is running
-    els.caseInputs.open = false; // fold "What you know" so the results are right there
+    els.caseInputs.open = false; // fold "What you know"; it is under Details now
+    showTab('search');           // the results are right there
     renderCaseRecap();
     showProgress(100);
     await new Promise((resolve) => setTimeout(resolve, 300)); // let the full bar show for a moment
@@ -1005,7 +1065,6 @@ function recordEvent(event) {
 // Redraws everything that depends on the prediction (also used when language/units change).
 function drawResults() {
   if (!state.prediction) return;
-  if (els.mapToggles) els.mapToggles.hidden = false;
   drawDirectionArrow(); // the arrow goes away once the map is made (see drawDirectionArrow)
   const area = areaCache.area;
   drawUsedStreets(area, state.prediction);
@@ -1027,8 +1086,16 @@ function drawStreets(osm) {
   const nodeById = new Map(osm.nodes.map((n) => [n.id, n]));
   for (const way of osm.ways) {
     const line = way.nodeIds.map((id) => nodeById.get(id)).filter(Boolean).map((n) => [n.lat, n.lng]);
-    L.polyline(line, { color: '#555', weight: 1.5, opacity: 0.6, interactive: false }).addTo(layers.streets);
+    L.polyline(line, { color: '#555', weight: 1.2, opacity: 0.6, interactive: false }).addTo(layers.streets);
   }
+}
+
+// The grey street lines are only there for when the map pictures can't load. With the pictures
+// they are a second copy of every street on top of the first, so they stay hidden then.
+let tilesShown = false;
+function showStreetLines() {
+  if (tilesShown && navigator.onLine !== false) map.removeLayer(layers.streets);
+  else map.addLayer(layers.streets);
 }
 
 // The streets the most simulated walkers used, in purple (darker = more walkers).
@@ -1128,11 +1195,12 @@ function drawUsedStreets(area, prediction) {
 // coloring we spread each cell's chance over its neighbors (about 75 m), which is also
 // roughly how far a searcher can see. This is for drawing only; the engine is unchanged.
 const SMOOTH_CELLS = 3; // blur radius in cells, applied twice
+const HEAT_DETAIL = 4;  // picture pixels per cell, each way
 
 const LIKELY_BANDS = [
-  { share: 0.25, color: [213, 0, 0, 150] },    // red
-  { share: 0.50, color: [255, 109, 0, 125] },  // orange
-  { share: 0.80, color: [255, 214, 0, 105] },  // yellow
+  { share: 0.25, color: [200, 0, 20, 165] },   // red
+  { share: 0.50, color: [255, 109, 0, 130] },  // orange
+  { share: 0.80, color: [255, 205, 0, 95] },   // yellow
 ];
 
 // A fast blur: each cell becomes the sum of the cells within `r` of it, first along rows,
@@ -1165,32 +1233,41 @@ function drawHeat(area, prediction) {
   const grid = prediction.grid;
   const { cols, rows } = grid;
   const p = boxBlur(boxBlur(grid.p, cols, rows, SMOOTH_CELLS), cols, rows, SMOOTH_CELLS);
-  // Cells from most to least likely, then walk down the list adding up the chance.
+  // Cells from most to least likely, then walk down the list adding up the chance. That gives
+  // the lowest chance that still belongs to each color.
   const order = [...p.keys()].sort((a, b) => p[b] - p[a]);
   let total = 0;
   for (const v of p) total += v;
-  const band = new Int8Array(p.length).fill(-1); // -1 = not colored
+  const lowest = [];
   let sum = 0;
-  let b = 0;
   for (const i of order) {
-    if (b >= LIKELY_BANDS.length) break;
-    band[i] = b;
+    if (lowest.length >= LIKELY_BANDS.length) break;
     sum += p[i];
-    while (b < LIKELY_BANDS.length && sum >= LIKELY_BANDS[b].share * total) b += 1;
+    while (lowest.length < LIKELY_BANDS.length && sum >= LIKELY_BANDS[lowest.length].share * total) lowest.push(p[i]);
   }
 
-  // Paint one pixel per cell. Grid row 0 is the SOUTH edge; picture row 0 is the TOP.
+  // Paint HEAT_DETAIL × HEAT_DETAIL pixels per cell, blending between neighbors, so the edges
+  // are curves and not stairs. Grid row 0 is the SOUTH edge; picture row 0 is the TOP.
+  const width = cols * HEAT_DETAIL;
+  const height = rows * HEAT_DETAIL;
   const canvas = document.createElement('canvas');
-  canvas.width = cols;
-  canvas.height = rows;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(cols, rows);
-  for (let i = 0; i < p.length; i++) {
-    if (band[i] < 0) continue;
-    const row = Math.floor(i / cols);
-    const col = i % cols;
-    const o = ((rows - 1 - row) * cols + col) * 4;
-    img.data.set(LIKELY_BANDS[band[i]].color, o);
+  const img = ctx.createImageData(width, height);
+  const at = (row, col) => p[Math.min(rows - 1, Math.max(0, row)) * cols + Math.min(cols - 1, Math.max(0, col))];
+  for (let y = 0; y < height; y++) {
+    const r = (height - 1 - y + 0.5) / HEAT_DETAIL - 0.5;
+    const r0 = Math.floor(r);
+    const fr = r - r0;
+    for (let x = 0; x < width; x++) {
+      const c = (x + 0.5) / HEAT_DETAIL - 0.5;
+      const c0 = Math.floor(c);
+      const fc = c - c0;
+      const v = (at(r0, c0) * (1 - fc) + at(r0, c0 + 1) * fc) * (1 - fr) + (at(r0 + 1, c0) * (1 - fc) + at(r0 + 1, c0 + 1) * fc) * fr;
+      const band = lowest.findIndex((least) => v > 0 && v >= least);
+      if (band >= 0) img.data.set(LIKELY_BANDS[band].color, (y * width + x) * 4);
+    }
   }
   ctx.putImageData(img, 0, 0);
 
@@ -1212,7 +1289,7 @@ function drawHeat(area, prediction) {
 function drawRings(center) {
   layers.rings.clearLayers();
   for (const r of RING_METERS) {
-    L.circle(center, { radius: r, color: '#111', weight: 2, dashArray: '6 8', fill: false, interactive: false }).addTo(layers.rings);
+    L.circle(center, { radius: r, color: '#333', weight: 1.2, opacity: 0.55, dashArray: '4 8', fill: false, interactive: false }).addTo(layers.rings);
     const top = { lat: center.lat + r / 111320, lng: center.lng }; // the ring's northern edge
     L.tooltip({ permanent: true, direction: 'center', className: 'ring-label' })
       .setLatLng(top)
@@ -1325,16 +1402,16 @@ function renderSpots() {
 const FOCUS_RADIUS_M = 75;        // the circle: about how far a searcher can look around (= SPOT_RADIUS_M)
 const WALK_SPEED_MPS = 1.3;       // a searcher's walking pace, for "about N min"
 
-function focusSpot(spot, number) {
+function focusSpot(spot, number, { keep = false } = {}) {
   layers.focus.clearLayers();
-  const same = state.focusSpot && state.focusSpot.lat === spot.lat && state.focusSpot.lng === spot.lng;
-  if (same) { state.focusSpot = null; renderSpots(); hideStatus(); showRouteLayers(true); return; }
+  const same = !keep && state.focusSpot && state.focusSpot.lat === spot.lat && state.focusSpot.lng === spot.lng;
+  if (same) { state.focusSpot = null; renderSpots(); hideStatus(); showRouteLayers(true); return null; }
   state.focusSpot = { lat: spot.lat, lng: spot.lng };
   renderSpots(); // fades the other places
   showRouteLayers(false); // only this one walking line, not the other search routes
 
   L.circle([spot.lat, spot.lng], { radius: FOCUS_RADIUS_M, color: '#c5221f', weight: 3, fillColor: '#c5221f', fillOpacity: 0.12, interactive: false }).addTo(layers.focus);
-  const from = state.myPos || state.lastSeen;
+  const from = usablePosition(MAP_REACH_M) || state.lastSeen; // far away (trying the Demo from home): from the last-seen point
   const path = from && areaCache.area ? walkingPath(areaCache.area, from, spot) : null;
   const bounds = L.latLngBounds([[spot.lat, spot.lng]]).pad(0.002);
   if (path) {
@@ -1351,7 +1428,15 @@ function focusSpot(spot, number) {
   } else {
     showStatus(t('focusNoPath', { n: number, radius: i18n.formatDistance(FOCUS_RADIUS_M, state.units) }), { sticky: true });
   }
-  map.flyToBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+  map.flyToBounds(bounds, { ...mapPadding(40), maxZoom: 18 });
+  return path;
+}
+
+// Room to leave around something when the map zooms to it: in voice mode the bar covers the bottom.
+function mapPadding(edge) {
+  const bar = document.getElementById('voice');
+  const covered = bar && !bar.hidden ? bar.offsetHeight : 0;
+  return { paddingTopLeft: [edge, edge], paddingBottomRight: [edge, edge + covered] };
 }
 
 // Shows or hides the blue search routes and area squares. Showing respects the
@@ -1530,17 +1615,19 @@ function drawTaskRoute(route, strong, number) {
   const points = (route.points || []).map((pt) => [pt.lat, pt.lng]);
   const from = Math.min(Math.max(route.searchFrom || 0, 0), Math.max(points.length - 1, 0));
   const opacity = strong ? 0.9 : 0.35;
-  if (from > 0) {
+  if (strong && from > 0) {
     L.polyline(points.slice(0, from + 1), { color: '#0b57d0', weight: strong ? 4 : 2, opacity, dashArray: '6 8', interactive: false }).addTo(layers.route);
   }
-  if (points.length - from > 1) {
+  if (strong && points.length - from > 1) {
+    L.polyline(points.slice(from), { color: '#fff', weight: 10, opacity: 0.9, interactive: false }).addTo(layers.route); // a white edge, so it stands out
     L.polyline(points.slice(from), { color: '#0b57d0', weight: strong ? 6 : 3, opacity, interactive: false }).addTo(layers.route);
   }
-  if (route.area && route.area.bounds) {
+  if (strong && route.area && route.area.bounds) {
     L.rectangle(route.area.bounds, { color: '#0b57d0', weight: strong ? 3 : 1, dashArray: strong ? null : '4 6', fill: false, interactive: false }).addTo(layers.areas);
   }
-  // A number where the searching starts (for a "stand here" task, that is the post itself).
-  const at = points[from] || (route.area && route.area.center && [route.area.center.lat, route.area.center.lng]);
+  // Its letter halfway along the part to search (all routes start in much the same place, so
+  // letters there sat on top of each other). For a "stand here" task that is the post itself.
+  const at = points[Math.floor((from + points.length) / 2)] || points[from] || (route.area && route.area.center && [route.area.center.lat, route.area.center.lng]);
   if (at) L.marker(at, { icon: labelIcon(number, 'map-letter'), keyboard: false, opacity: strong ? 1 : 0.6 }).addTo(layers.areas);
 }
 
@@ -1552,6 +1639,7 @@ function routeBounds(route) {
 }
 
 // Shows my options from the plan: up to three cards, best first, each with its warnings.
+const ROUTE_LETTERS = ['A', 'B', 'C']; // letters, so "place 1" and "route A" can't be mixed up (also aloud)
 function renderTasks() {
   els.areas.innerHTML = '';
   els.unfilled.innerHTML = '';
@@ -1591,7 +1679,9 @@ function renderTasks() {
     const selected = state.selectedTask === option.taskId;
     const held = Boolean(option.keep);
     const route = held && state.heldRoute && state.heldRoute.taskId === option.taskId ? state.heldRoute.route : option.route;
-    drawTaskRoute(route, selected, held ? '✓' : i + 1);
+    // Only the open card's route is drawn as a line; the others are just their letter. Three
+    // blue lines on top of each other were hard to tell apart.
+    drawTaskRoute(route, selected, held ? '✓' : ROUTE_LETTERS[i] || i + 1);
 
     const li = document.createElement('li');
     li.classList.toggle('selected', selected);
@@ -1602,7 +1692,7 @@ function renderTasks() {
     head.setAttribute('aria-expanded', String(selected));
     const badge = document.createElement('span');
     badge.className = held ? 'area-letter held' : 'area-letter';
-    badge.textContent = held ? '✓' : String(i + 1);
+    badge.textContent = held ? '✓' : ROUTE_LETTERS[i] || String(i + 1);
     const text = document.createElement('span');
     text.className = 'spot-text';
     const title = document.createElement('strong');
@@ -1651,7 +1741,7 @@ function renderTasks() {
       state.selectedTask = option.taskId;
       renderTasks();
       const box = routeBounds(route);
-      if (box) map.flyToBounds(box, { padding: [30, 30], maxZoom: 17 });
+      if (box) map.flyToBounds(box, { ...mapPadding(30), maxZoom: 17 });
     });
     li.append(head);
 
@@ -1755,6 +1845,7 @@ function reportFound(point) {
 // Returns the 'found' event, or null while the search goes on.
 function renderFound() {
   const found = foundEvent();
+  if (found && !state.found && state.prediction) showTab('search'); // the banner must not be missed
   state.found = found;
   layers.found.clearLayers();
   els.foundBanner.hidden = !found;
@@ -1947,6 +2038,7 @@ function openSightingForm({ draft = null } = {}) {
   els.sightingCheck.textContent = t(unsure.includes('kind') ? 'reportCheckKind' : 'reportCheck');
   showFlags(els.sightingFlags, draft && draft.flags);
   markUnsure(draft && draft.minutesSince == null && !unsure.includes('minutesSince') ? [...unsure, 'minutesSince'] : unsure);
+  showTab('team');
   els.sightingForm.hidden = false;
   showSightingStep(draft ? 0 : 1); // by hand: one question at a time; from a report: all at once
   setMode('sighting');
@@ -2060,6 +2152,7 @@ function saveSighting() {
 
 function toggleReportBox() {
   const opening = els.reportBox.hidden;
+  if (opening) showTab('team');
   els.reportBox.hidden = !opening;
   els.reportOpen.setAttribute('aria-expanded', String(opening));
   if (opening) els.reportText.focus();
@@ -2315,35 +2408,35 @@ const SEARCH_ICON = '<svg class="icon-search" viewBox="0 0 24 24" width="24" hei
 // ---- The mic on the map: always there, speak a report from anywhere ----------------------
 // An outlined microphone (a drawing, not an emoji, so it looks the same on every phone).
 const MIC_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><line x1="12" y1="17.5" x2="12" y2="21.5"/><line x1="8" y1="21.5" x2="16" y2="21.5"/></svg>';
-// Opens the report box and starts listening (same as its Speak button). The report is still
-// turned into a form the person checks; nothing is added until they confirm.
+// Starts voice mode. If the voice service isn't set up or can't be reached, it opens the report
+// box and starts listening there instead (as it did before voice mode).
 const MapMic = L.Control.extend({
   options: { position: 'bottomright' },
   onAdd() {
     const button = L.DomUtil.create('button', 'map-mic');
     button.type = 'button';
-    button.innerHTML = MIC_ICON;
-    button.dataset.i18nAria = 'mapMic';
-    button.setAttribute('aria-label', t('mapMic'));
-    button.title = t('mapMic');
+    button.innerHTML = `${MIC_ICON}<span data-i18n="voiceTalk"></span>`;
+    button.dataset.i18nAria = 'voiceTalkHint';
     L.DomEvent.disableClickPropagation(button);
     L.DomEvent.on(button, 'click', () => {
+      if (voice.isAvailable() && navigator.onLine !== false) { voice.start(); return; }
       if (!state.prediction) { showStatus(t('needRunFirst'), { error: true }); return; }
       if (els.panel.classList.contains('collapsed')) els.panelToggle.click();
+      showTab('team');
       if (els.reportOpen.getAttribute('aria-expanded') !== 'true') toggleReportBox();
       els.reportOpen.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (!state.stopVoice) toggleVoice();
     });
+    els.mapMic = button;
     return button;
   },
 });
 
 // ---- Map toggles: "Their likely paths" (purple) and "Routes to search" (blue) ----------------
 // The purple streets start hidden: zoomed out they filled the whole map.
-const MapToggles = L.Control.extend({
-  options: { position: 'bottomleft' },
-  onAdd() {
-    const box = L.DomUtil.create('div', 'map-toggles');
+// They live inside the map key.
+function addMapToggles() {
+    const box = L.DomUtil.create('div', 'map-toggles', els.legendBody);
     const make = (key, cls, on, layerList) => {
       const button = L.DomUtil.create('button', cls, box);
       button.type = 'button';
@@ -2359,12 +2452,13 @@ const MapToggles = L.Control.extend({
     };
     make('togglePaths', 'paths', false, [layers.used]);
     make('toggleRoutes', 'routes', true, [layers.route, layers.areas]);
-    L.DomEvent.disableClickPropagation(box); // a tap on a toggle isn't a tap on the map
-    box.hidden = true; // shown once there's a map
     els.mapToggles = box;
-    return box;
-  },
-});
+}
+// Opens or folds the map key.
+function openMapKey(open) {
+  els.legend.classList.toggle('folded', !open);
+  els.legendToggle.setAttribute('aria-expanded', String(open));
+}
 
 const SearchControl = L.Control.extend({
   options: { position: 'topleft' },
@@ -2718,15 +2812,15 @@ function applyCase(c) {
 }
 
 let sharingNow = false; // true while the first Share is creating the shared search
-async function shareSearch() {
-  if (!state.prediction) { showStatus(t('needRunFirst'), { error: true }); return; }
-  saveName();
 
-  // First share: create the shared search and move this phone's events into it.
-  let offlineNote = false; // true when there was no signal, so the link isn't live yet
+// First share: create the shared search and move this phone's events into it. Returns
+// { busy } if that is already going on, or { offlineNote }: true when there was no signal, so
+// the link isn't live yet.
+async function ensureShared() {
+  let offlineNote = false;
   // A second tap while the first is still creating the search must not create another one
   // (the phone then listened to the second while its earlier events went to the first).
-  if (sharingNow) return;
+  if (sharingNow) return { busy: true };
   if (!state.searchId && sync.isConfigured()) {
     sharingNow = true;
     setTimeout(() => { sharingNow = false; }, 20000); // never stuck, whatever happens below
@@ -2752,6 +2846,14 @@ async function shareSearch() {
   }
 
   sharingNow = false;
+  return { offlineNote };
+}
+
+async function shareSearch() {
+  if (!state.prediction) { showStatus(t('needRunFirst'), { error: true }); return; }
+  saveName();
+  const { busy, offlineNote } = await ensureShared();
+  if (busy) return;
   const link = shareLink();
   els.shareLink.hidden = true;
   if (offlineNote) showStatus(t('shareOffline'), { sticky: true }); // still visible after the share sheet
@@ -2873,7 +2975,6 @@ async function joinFromLink() {
   // (Database not reached: the first live update fills the form from it instead.)
   if (fromDatabase) rememberSharedCase(fromDatabase);
   if (searchId && sync.isConfigured()) startLive(searchId);
-  els.firstSteps.open = false;
   await runPrediction({ useDemoData: params.get('a') === 'demo', keepClock: true });
   // Couldn't reach the database: say so, because the map has none of the others' updates
   // yet (it fills in by itself when the connection comes back).
@@ -2927,6 +3028,7 @@ function renderMessages() {
     els.messages.append(li);
   }
   els.messages.scrollTop = els.messages.scrollHeight;
+  renderTeamDot();
 }
 
 function sendMessage() {
@@ -3058,6 +3160,7 @@ function applyLanguage(code) {
   showHomeSaved();
   drawResults();
   drawPins();
+  voice.refresh();
   if (state.leaderSaid) leaderSays(state.leaderSaid.intent, state.leaderSaid.data); // the leader's line, in the new language
 }
 
@@ -3068,13 +3171,173 @@ function applyUnits(units) {
   drawResults();
 }
 
+// ---- Voice mode ------------------------------------------------------------------------
+// The functions voice mode may use (voice/tools.js decides when). They are the same ones the
+// buttons call, so doing something by voice and by hand always gives the same result.
+
+let lastProblem = '';  // the last error shown on screen, so the voice can say it too
+
+// A pulsing ring around the place being talked about.
+function markVoicePlace(point) {
+  layers.voice.clearLayers();
+  L.marker([point.lat, point.lng], {
+    icon: L.divIcon({ className: '', html: '<div class="voice-mark"></div>', iconSize: [56, 56], iconAnchor: [28, 28] }),
+    interactive: false, keyboard: false, zIndexOffset: 900,
+  }).addTo(layers.voice);
+}
+
+// Every point of every named street, for saying which street a place is on. Kept until the area changes.
+let streetPointCache = { osm: null, points: [] };
+function streetPoints() {
+  const { osm } = areaCache;
+  if (streetPointCache.osm === osm) return streetPointCache.points;
+  const points = [];
+  if (osm) {
+    const nodeById = new Map(osm.nodes.map((n) => [n.id, n]));
+    for (const way of osm.ways) {
+      if (!way.name) continue;
+      for (const id of way.nodeIds) { const n = nodeById.get(id); if (n) points.push({ name: way.name, lat: n.lat, lng: n.lng }); }
+    }
+  }
+  streetPointCache = { osm, points };
+  return points;
+}
+
+const voiceApp = {
+  state, t,
+  lang: () => i18n.getLanguage(),
+  formatDistance: (m) => i18n.formatDistance(m, state.units),
+  formatPercent: (p) => i18n.formatPercent(p),
+  online: () => navigator.onLine !== false,
+  busy: () => els.run.disabled,
+  problem: () => lastProblem,
+
+  // What there is
+  caseForm: () => ({ minutes: Number(els.minutes.value) || 0, direction: els.direction.value, mobility: readMobility() }),
+  events: () => currentEvents(),
+  routes: () => {
+    const mine = state.plan && !state.found && state.plan.searchers.find((x) => x.searcherId === state.searcherId);
+    return (mine && mine.options) || [];
+  },
+  searchers: () => Object.entries(state.searchers || {})
+    .filter(([id, p]) => id !== state.searcherId && p && typeof p.lat === 'number' && (Date.now() - (p.at || 0)) / 60000 < SEARCHER_STALE_MIN)
+    .map(([, p]) => p),
+  spotTitle: (spot) => spotTitle(spot),
+  taskTitle: (option) => taskTitle(option),
+  warningText: (code) => (i18n.hasKey('warn_' + code) ? t('warn_' + code, { number: state.emergencyNumber }) : ''),
+  nearbyPlaces: () => nearbyPlaces(),
+  streetPoints,
+  distance: (a, b) => map.distance([a.lat, a.lng], [b.lat, b.lng]),
+  // Names the speech service should listen for: streets and parks nearby, and people searching.
+  keyterms: () => [...nearbyPlaces(45).map((p) => p.name), ...Object.values(state.searchers || {}).map((p) => p && p.name).filter(Boolean)].filter((x) => x.length >= 3),
+  async searchPlaces(query) {
+    const b = map.getBounds();
+    const near = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
+    const results = await data.searchPlaces(query, { near, lang: i18n.getLanguage() });
+    return results.map((r) => ({ lat: r.lat, lng: r.lng, label: shortPlaceParts(r.label).slice(0, 2).join(', '), street: r.street }));
+  },
+
+  // The map
+  mapCenter: () => map.getCenter(),
+  mark: markVoicePlace,
+  clearMark: () => layers.voice.clearLayers(),
+  goTo(point) { map.flyToBounds(L.latLng(point.lat, point.lng).toBounds(500), { ...mapPadding(20), maxZoom: 17 }); markVoicePlace(point); },
+  goToAll(points) { map.flyToBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { ...mapPadding(50), maxZoom: 16 }); },
+  moveMap(how) {
+    const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[how];
+    if (how === 'zoom_in') map.zoomIn(1.5);
+    else if (how === 'zoom_out') map.zoomOut(1.5);
+    else if (step) { const size = map.getSize(); map.panBy([step[0] * size.x * 0.5, step[1] * size.y * 0.4]); }
+  },
+  setLayer(layer, on) {
+    if (layer === 'map_key') { openMapKey(on); return; }
+    const button = els.mapToggles.querySelector(layer === 'routes' ? '.routes' : '.paths');
+    if ((button.getAttribute('aria-pressed') === 'true') !== on) button.click();
+  },
+  showSpot(spot, number) {
+    if (number > SPOTS_SHOWN_FIRST) state.showAllSpots = true;
+    const path = focusSpot(spot, number, { keep: true });
+    hideStatus(); // the voice says it
+    markVoicePlace(spot);
+    return path && { meters: path.meters, minutes: Math.max(1, Math.round(path.meters / WALK_SPEED_MPS / 60)) };
+  },
+  showRoute(option) {
+    if (state.focusSpot) { state.focusSpot = null; layers.focus.clearLayers(); renderSpots(); }
+    layers.voice.clearLayers();
+    showRouteLayers(true);
+    state.selectedTask = option.taskId;
+    renderTasks();
+    const held = option.keep && state.heldRoute && state.heldRoute.taskId === option.taskId;
+    const route = held ? state.heldRoute.route : option.route;
+    const box = route && routeBounds(route);
+    if (box) map.flyToBounds(box, { ...mapPadding(30), maxZoom: 17 });
+  },
+  waitForTap(then) { state.onVoiceTap = then; setMode('voice'); },
+
+  // The search
+  setLastSeen(point, label) { setMode('lastSeen'); placeAt({ lat: point.lat, lng: point.lng }, label); },
+  setDetails({ minutes, direction, mobility }) {
+    if (minutes) els.minutes.value = minutes;
+    if (direction !== undefined) setDirection(direction);
+    if (mobility) setMobility(mobility);
+  },
+  addFamiliar(point, label) { state.familiarPlaces.push({ lat: point.lat, lng: point.lng, label }); renderFamiliarList(); drawPins(); },
+  makeMap() { lastProblem = ''; return runPrediction({ useDemoData: areaCache.key === 'demo' && isNearDemo() }); },
+  runDemo() { lastProblem = ''; return runDemo(); },
+  record: (event) => recordEvent(event),
+  takeRoute: (option) => takeTask(option),
+  finishRoute: (option, searched) => finishTask(option, searched),
+  async startSharing() { const { offlineNote } = await ensureShared(); renderLiveStatus(); return !offlineNote && Boolean(state.searchId); },
+  share: () => shareSearch(),
+  setName(name) { els.myName.value = name; saveName(); },
+  async saveHome(point) { state.homeDraft = { lat: point.lat, lng: point.lng }; await saveHomeArea(); return !state.homeDraft; },
+
+  // The rest of the app
+  showMap() {
+    if (els.handoffDialog.open) els.handoffDialog.close();
+    document.body.classList.remove('voice-panel');
+    setTimeout(() => map.invalidateSize(), 0);
+  },
+  openScreen(screen) {
+    if (screen === 'police_sheet') { openHandoff(); return; }
+    showTab({ search_list: 'search', team_and_messages: 'team' }[screen] || 'details');
+    document.body.classList.add('voice-panel'); // on a phone: the panel comes up above the voice bar
+    if (els.panel.classList.contains('collapsed')) els.panelToggle.click();
+    if (screen === 'details') els.caseInputs.open = true;
+    if (screen === 'home_area') { document.getElementById('home-area').open = true; document.getElementById('home-area').scrollIntoView({ block: 'start' }); }
+    setTimeout(() => map.invalidateSize(), 0);
+  },
+  setLanguage(code) { applyLanguage(code); els.language.value = code; },
+  setUnits: (units) => applyUnits(units),
+  voiceStarted() {
+    setPanelFull(false);
+    drawDirectionArrow(); // takes the arrow away
+    if (state.mode) setMode(null); // the blue "tap the map" bar would cover the voice bar
+    stopListening();
+    setTimeout(() => map.invalidateSize(), 0);
+  },
+  voiceStopped() {
+    document.body.classList.remove('voice-panel');
+    layers.voice.clearLayers();
+    if (!state.lastSeen) setMode('lastSeen');
+    else if (state.mode === 'voice') setMode(null);
+    drawDirectionArrow();
+    setTimeout(() => map.invalidateSize(), 0);
+  },
+};
+const voice = createVoiceMode(voiceApp, {
+  dock: $('voice'), action: $('voice-action'), card: $('voice-card'), cardText: $('voice-card-text'),
+  cardYes: $('voice-yes'), cardNo: $('voice-no'), caption: $('voice-caption'), state: $('voice-state'),
+  orb: $('voice-orb'), end: $('voice-end'), keyboard: $('voice-keyboard'), typeForm: $('voice-type'), typeInput: $('voice-input'),
+});
+
 // ---- Start-up -------------------------------------------------------------------------
 
 function start() {
   registerServiceWorker();
   new LocateControl().addTo(map);
   new SearchControl().addTo(map);
-  new MapToggles().addTo(map);
+  addMapToggles();
   new MapMic().addTo(map);
   const region = i18n.detectRegion();
   state.emergencyNumber = i18n.emergencyNumber(region);
@@ -3089,13 +3352,11 @@ function start() {
   els.setLastSeen.addEventListener('click', () => setMode(state.mode === 'lastSeen' ? null : 'lastSeen'));
   els.tapBannerCancel.addEventListener('click', cancelMode);
   els.tapBannerSearch.addEventListener('click', openMapSearch);
-  // Tap the legend to fold it to its title (more map), tap again to open it.
-  const toggleLegend = () => {
-    const folded = els.legend.classList.toggle('folded');
-    els.legend.setAttribute('aria-expanded', String(!folded));
-  };
-  els.legend.addEventListener('click', toggleLegend);
-  els.legend.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLegend(); } });
+  els.legendToggle.addEventListener('click', () => openMapKey(els.legend.classList.contains('folded')));
+  for (const button of els.tabs.children) button.addEventListener('click', () => showTab(button.dataset.tab));
+  // Hide our grey street lines once the map pictures are in, show them again if they stop coming.
+  tiles.on('tileload', () => { if (!tilesShown) { tilesShown = true; showStreetLines(); } });
+  tiles.on('tileerror', () => { if (tilesShown && navigator.onLine === false) { tilesShown = false; showStreetLines(); } });
   els.searchForm.addEventListener('submit', runMapSearch);
   els.searchClose.addEventListener('click', closeMapSearch);
   els.searchBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMapSearch(); });
@@ -3130,7 +3391,7 @@ function start() {
   // Offline and home area
   showOnlineState(navigator.onLine);
   window.addEventListener('online', () => showOnlineState(true));
-  window.addEventListener('offline', () => showOnlineState(false));
+  window.addEventListener('offline', () => { showOnlineState(false); showStreetLines(); });
   // Another tab on this phone changed the send queue: refresh the "waiting for signal" count.
   window.addEventListener('storage', (e) => { if (e.key === 'findthem-queue') renderLiveStatus(); });
   try { state.home = JSON.parse(recall('home')); } catch { state.home = null; }
@@ -3147,6 +3408,13 @@ function start() {
 
   // Report box
   report.setProxyUrl(proxyUrl());
+  // Voice mode, if the proxy has its keys.
+  voice.check(proxyUrl()).then((ok) => {
+    els.startTalk.hidden = !ok;
+    els.startHint.hidden = !ok; // it says "tell me", which needs the voice
+    els.voicePrivacy.hidden = !ok;
+  });
+  els.startTalk.addEventListener('click', () => voice.start());
   els.reportVoice.hidden = !report.isVoiceSupported(); // e.g. Firefox has no voice input
   // Is the voice bot set up (Deepgram / ElevenLabs keys on the proxy)? If not, nothing changes.
   report.getVoiceCaps().then((caps) => {
@@ -3181,7 +3449,9 @@ function start() {
   els.barHandoff.addEventListener('click', openHandoff);
   els.barCase.addEventListener('click', () => {
     // Show "What you know": open the panel if it's hidden, open the steps, scroll to them.
+    voice.stop();
     if (els.panel.classList.contains('collapsed')) els.panelToggle.click();
+    showTab('details');
     els.caseInputs.open = true;
     els.caseInputs.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });

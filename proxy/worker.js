@@ -11,6 +11,11 @@
 //   POST /listen?lang=en   body = a recording (audio/webm or audio/mp4) → { text } (Deepgram)
 //   POST /speak    { text, lang: 'en' } → MP3 audio (ElevenLabs; English only, others → 400)
 //   POST /say      { intent, data, lang } → { text, source: 'llm' | 'template', warnings } (proxy/say.js)
+// Voice mode (ForgeHacks):
+//   GET  /live         → { live }: does the proxy have the keys voice mode needs?
+//   POST /converse     { messages, state, lang } → a stream of words and app actions (proxy/converse.js)
+//   POST /live-token   → { token }: a one-time pass for live listening
+//   POST /live-speak   { text, lang, before } → raw sound (PCM 24 kHz), streamed as it is made
 // Errors: { error: 'code' } with a 4xx/5xx status.
 
 // Shared checker, so the browser and the proxy clean drafts the same way.
@@ -21,9 +26,13 @@ import { say } from './say.js';
 import {
   voiceCapabilities, buildDeepgramRequest, deepgramText, buildElevenLabsRequest,
   MAX_AUDIO_BYTES, MAX_SPEAK_CHARS, SPEAK_LANGS,
+  canTalkLive, buildTokenRequest, buildLiveSpeechRequest, LIVE_LANGS, LIVE_MAX_CHARS,
 } from './voice.js';
+import { buildConverseRequest, cleanMessages, simplifyStream, CONVERSE_TIMEOUT_MS } from './converse.js';
 
 const RATE_LIMIT = 20;          // requests per IP ... (env.RATE_LIMIT overrides it, for `wrangler dev` benchmarks)
+const LIVE_RATE_LIMIT = 150;     // the same for voice mode, where one exchange takes several small requests
+const TOKEN_RATE_LIMIT = 8;      // new listening sessions per IP per minute
 const RATE_WINDOW_MS = 60000;   // ... per minute
 const RETRY_WAIT_MS = 800;      // if Jev is busy (429/529), retry after 0.8 s, then 1.6 s (TypeSafe: back off exponentially)
 const JEV_ATTEMPTS = 3;
@@ -93,9 +102,18 @@ export default {
 
     const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
     if (path === '/voice' && request.method === 'GET') return reply(env, 200, voiceCapabilities(env));
+    if (path === '/live' && request.method === 'GET') return reply(env, 200, { live: canTalkLive(env) });
     if (request.method !== 'POST') return reply(env, 405, { error: 'method' });
 
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    // Voice mode counts separately, so a conversation can't use up the report box's allowance.
+    if (path === '/converse' || path === '/live-speak' || path === '/live-token') {
+      if (tooMany(`live ${ip}`, LIVE_RATE_LIMIT)) return reply(env, 429, { error: 'rate_limit' });
+      if (path === '/live-token' && tooMany(`token ${ip}`, TOKEN_RATE_LIMIT)) return reply(env, 429, { error: 'rate_limit' });
+      if (path === '/converse') return converse(request, env);
+      if (path === '/live-speak') return liveSpeak(request, env);
+      return liveToken(env);
+    }
     if (tooMany(ip, Number(env.RATE_LIMIT) || RATE_LIMIT)) return reply(env, 429, { error: 'rate_limit' });
 
     if (path === '/listen') return listen(request, env);
@@ -207,5 +225,75 @@ async function speak(request, env) {
   return new Response(res.body, {
     status: 200,
     headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', ...corsHeaders(env) },
+  });
+}
+
+// ---- Voice mode ------------------------------------------------------------------------------
+
+// The body as an object, or null if it isn't one.
+async function readObject(request) {
+  const body = await request.json().catch(() => null);
+  return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+}
+
+// Logs why a service said no. Its message can repeat what a person said, so only the start of
+// it is kept, and nothing is sent to the phone but a short code.
+async function upstreamFailed(env, name, res) {
+  const detail = res ? `${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}` : 'no answer';
+  console.warn(`${name} failed:`, detail);
+  return reply(env, 502, { error: 'upstream' });
+}
+
+// POST /converse: what the person said → words to speak and app actions, as they are made.
+async function converse(request, env) {
+  if (!env.OPENROUTER_API_KEY) return reply(env, 503, { error: 'not_configured' });
+  const body = await readObject(request);
+  if (!body) return reply(env, 400, { error: 'bad_json' });
+  const messages = cleanMessages(body.messages);
+  if (!messages) return reply(env, 400, { error: 'bad_messages' });
+  const { url, init } = buildConverseRequest(env, { messages, state: body.state, lang: String(body.lang || 'en').slice(0, 5) });
+  // Give up if nothing starts to arrive in time. (Once it has started, let it finish.)
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), CONVERSE_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { ...init, signal: giveUp.signal });
+  } catch (err) {
+    return upstreamFailed(env, 'OpenRouter', null);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok || !res.body) return upstreamFailed(env, 'OpenRouter', res);
+  return new Response(simplifyStream(res.body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', ...corsHeaders(env) },
+  });
+}
+
+// POST /live-token → { token }
+async function liveToken(env) {
+  if (!canTalkLive(env)) return reply(env, 503, { error: 'not_configured' });
+  const { url, init } = buildTokenRequest(env);
+  const res = await fetch(url, init).catch(() => null);
+  if (!res || !res.ok) return upstreamFailed(env, 'ElevenLabs token', res);
+  const json = await res.json().catch(() => null);
+  if (!json || typeof json.token !== 'string') return reply(env, 502, { error: 'bad_response' });
+  return reply(env, 200, { token: json.token });
+}
+
+// POST /live-speak { text, lang, before } → raw sound, passed on as it arrives.
+async function liveSpeak(request, env) {
+  if (!canTalkLive(env)) return reply(env, 503, { error: 'not_configured' });
+  const body = await readObject(request);
+  if (!body) return reply(env, 400, { error: 'bad_json' });
+  const text = typeof body.text === 'string' ? body.text.slice(0, LIVE_MAX_CHARS).trim() : '';
+  if (!text) return reply(env, 400, { error: 'no_text' });
+  if (!LIVE_LANGS.includes(body.lang)) return reply(env, 400, { error: 'unsupported_language' });
+  const { url, init } = buildLiveSpeechRequest(env, text, body.lang, typeof body.before === 'string' ? body.before : '');
+  const res = await fetch(url, init).catch(() => null);
+  if (!res || !res.ok) return upstreamFailed(env, 'ElevenLabs speech', res);
+  return new Response(res.body, {
+    status: 200,
+    headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', ...corsHeaders(env) },
   });
 }

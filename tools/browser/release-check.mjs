@@ -51,7 +51,7 @@ console.log('\nREPORT -> form open:', await tab.eval('!document.getElementById("
   '| leader:', await tab.eval('document.getElementById("leader").hidden ? "(hidden)" : document.getElementById("leader-line").textContent + " // " + document.getElementById("leader-warnings").textContent'),
   '| status:', await tab.eval('document.getElementById("status").textContent'));
 // Save with the time empty: must be refused (an unknown time is not "0 minutes ago").
-const mapMiddle = await tab.eval('(() => { const b = document.getElementById("map").getBoundingClientRect(); return { x: b.left + b.width / 2 + 40, y: b.top + b.height / 2 + 40 }; })()');
+const mapMiddle = await tab.eval('(() => { const b = document.getElementById("map").getBoundingClientRect(); return { x: b.left + b.width / 2 + 40, y: b.top + b.height * 0.3 }; })()');
 for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x: mapMiddle.x, y: mapMiddle.y, button: 'left', clickCount: 1 });
 await sleep(300);
 await tab.eval('document.getElementById("sighting-save").click()');
