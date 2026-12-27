@@ -5,6 +5,9 @@
 //   Run:   SAY='Take route A.|Yes.' node tools/browser/voice-live.mjs 8000 9100 9337    (a line starting with ! talks over the app)
 import { Tab, sleep, closeAllTabs } from './cdp.mjs';
 const [web = 8000, proxy = 9100, chrome = 9337] = process.argv.slice(2).map(Number);
+// SITE and WORKER: test the published site instead of the one on this computer.
+const SITE = process.env.SITE || `http://localhost:${web}/?db=&proxy=http://localhost:${proxy}`;
+const WORKER = process.env.WORKER || `http://localhost:${proxy}`;
 const tab = await Tab.open(chrome);
 await tab.send('Network.enable');
 await tab.send('Network.setCacheDisabled', { cacheDisabled: true }); // always the newest files
@@ -19,15 +22,15 @@ await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const Real = WebSocket; window.WebSocket = class extends Real { constructor(u, p) { super(u, p); if (String(u).includes('deepgram')) { t.socket = this; this.addEventListener('close', (e) => t.closes.push(e.code + ' ' + e.reason)); this.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.transcript) t.first ||= performance.now(); if (m.event === 'EndOfTurn') { t.heard = m.transcript; t.final = performance.now(); } }); } } };
   // Loads a line first, then plays it into the microphone. Resolves when the talking is over.
   window.person = async (text) => {
-    const res = await fetch('http://localhost:${proxy}/live-speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: 'en' }) });
+    const res = await fetch('${WORKER}/live-speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: 'en' }) });
     const pcm = new Int16Array((await res.arrayBuffer()).slice(0)); let end = pcm.length; while (end > 0 && Math.abs(pcm[end - 1]) < 300) end--;
     const b = mic.createBuffer(1, end, 24000); const d = b.getChannelData(0); for (let i = 0; i < end; i++) d[i] = pcm[i] / 32768;
     const s = mic.createBufferSource(); s.person = true; s.buffer = b; s.connect(out);
     t.sound = 0; t.heard = ''; t.final = 0; t.hush = 0; t.first = 0; t.began = performance.now(); s.start(); const spy = setInterval(() => { if (look().look !== 'speaking') { t.hush ||= performance.now(); clearInterval(spy); } }, 20); await new Promise((r) => { s.onended = r; }); t.ended = performance.now();
   };
   window.look = () => { const $ = (id) => document.getElementById(id); return { look: $('voice').dataset.look, caption: $('voice-caption').textContent, who: $('voice-caption').dataset.who, card: $('voice-card').hidden ? null : $('voice-card-text').textContent, call: $('voice-action').textContent }; };` });
-await tab.go(`http://localhost:${web}/?db=&proxy=http://localhost:${proxy}`);
-await tab.waitFor("!document.getElementById('start-talk').hidden", 6000, 'the Talk button');
+await tab.go(SITE);
+await tab.waitFor("!document.getElementById('start-talk').hidden", 12000, 'the Talk button');
 await tab.eval("document.getElementById('start-talk').click()");
 // The app has finished talking and has been listening for a moment.
 const quiet = async (ms = 15000) => { const t0 = Date.now(); let since = 0; while (Date.now() - t0 < ms) { if ((await tab.eval('look().look')) === 'listening') { since ||= Date.now(); if (Date.now() - since > 500) return true; } else since = 0; await sleep(60); } return false; };

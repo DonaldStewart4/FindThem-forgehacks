@@ -17,7 +17,8 @@
 - [x] All three keys work; whole spoken conversations with the real services
 - [ ] Talk to it with your own voices, with noise around (both)
 - [x] Worker `findthem-forge-proxy` is online and the site points to it
-- [ ] Its three secrets (BenStew), then a voice test on the live site
+- [x] Its three secrets are set, and voice mode answers on the live site
+- [ ] A full conversation on the live site over a good connection, on a real phone (both)
 - [x] GitHub Pages: https://donaldstewart4.github.io/FindThem-forge-hacks/
 - [ ] Try it on a real phone, outside
 - [ ] Devpost: finish `DEVPOST.md`, record the 2–3 minute video

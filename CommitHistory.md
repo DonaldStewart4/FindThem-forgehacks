@@ -6,6 +6,12 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Voice mode is online
+- **Date:** 2026-12-26
+- **What changed:** BenStew set the Worker's three keys, which turned voice mode on for the live site. `tools/browser/voice-live.mjs` can now test the published site (`SITE`, `WORKER`).
+- **How it was checked:** on the live site, in headless Chrome, the app greeted, heard "Start the practice demo" and "Take route A" through Deepgram, answered in the James voice, and read route A back for a yes.
+- **Not done:** a spoken "yes" was only tested on this computer, not on the live site: the internet here kept dropping to 1 to 4 second pings and cut all three live runs short. No real phone yet.
+
 ### The site points to its own Worker
 - **Date:** 2026-12-26
 - **What changed:** the Worker `findthem-forge-proxy` is online, and `config.js` uses it instead of the EvoHacks one. `sw.js` v57.
