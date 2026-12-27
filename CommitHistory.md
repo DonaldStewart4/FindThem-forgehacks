@@ -6,6 +6,13 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### First runs with the real Deepgram
+- **Date:** 2026-12-26
+- **What changed:** `tools/listen-check.mjs` (new): the James voice says a line, the app's own listening code hears it through the real Deepgram, and it prints the words and the delay. `voice/audio.js`: it now decides a little sooner that a person has finished talking (0.4 and 0.7, before 0.5 and 0.75). `sw.js` v54.
+- **Why:** speed, and to know that the switch to Deepgram works before anyone talks to it.
+- **How it was checked:** 8 lines in five languages. English names and minutes came back right, and so did the Spanish and French apart from small spelling and punctuation slips. Japanese had one wrong word ("でもかけた" for "見かけた"), and Chinese wrote "him" for "her" (they sound the same). "Yes" was final after about 0.6 s with the new settings. One or two runs per setting, so the comparison is rough. `node --test` and `voice-check.mjs` pass.
+- **Not done:** the short-lived pass. The key in use may listen but may not make passes (403, needs the Member role), so the app itself still falls back to the phone's own speech recognition. A clean computer voice is easier to understand than a person outdoors: not tested.
+
 ### Listening moves from ElevenLabs to Deepgram
 - **Date:** 2026-12-26
 - **What changed:** `voice/audio.js`, `voice/worklet.js`, `proxy/voice.js`, `proxy/worker.js`: voice mode now listens with Deepgram Flux (`flux-general-en` for English, `flux-general-multi-v1.5` for Spanish, French, Chinese and Japanese). The James voice stays on ElevenLabs. Pretend services, tests and documents updated; `sw.js` v53.

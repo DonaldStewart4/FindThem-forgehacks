@@ -13,7 +13,8 @@
 - [x] OpenRouter key in, model chosen (Claude Haiku 5.5)
 - [x] ElevenLabs key in, speaking works
 - [x] Listening moved to Deepgram
-- [ ] Put a Deepgram key (Member role) in `proxy/.dev.vars` (BenStew)
+- [x] Listening tested with the real Deepgram, all five languages
+- [ ] A Deepgram key with the Member role in `proxy/.dev.vars` (BenStew)
 - [ ] Live run: listen to the voice, talk to it with noise around (both)
 - [ ] Deploy the Worker as `findthem-forge-proxy`, set its three secrets, put its address in `config.js`
 - [ ] Turn on GitHub Pages for this repo

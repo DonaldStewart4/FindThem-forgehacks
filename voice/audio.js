@@ -11,8 +11,8 @@ const STT_URL = 'wss://api.deepgram.com/v2/listen';
 const STT_OPTIONS = {
   encoding: 'linear16',
   sample_rate: '16000',
-  eager_eot_threshold: '0.5',   // ASSUMPTION: "probably finished", so we start on the answer early
-  eot_threshold: '0.75',        // ASSUMPTION: surely finished (Deepgram's own default is 0.7)
+  eager_eot_threshold: '0.4',   // ASSUMPTION, tried with tools/listen-check.mjs: "probably finished", so we start on the answer early
+  eot_threshold: '0.7',         // Deepgram's default: surely finished. Lower is quicker but cuts into pauses
   eot_timeout_ms: '3000',       // ASSUMPTION: this long without a word always ends the turn
   mip_opt_out: 'true',          // Deepgram may not keep these recordings to train on
 };
