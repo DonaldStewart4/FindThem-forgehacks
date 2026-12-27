@@ -6,6 +6,14 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### One button for sightings
+- **Date:** 2026-12-26
+- **What changed:** the Team tab had "Type or say what you saw" and "Report a sighting" next to each other. Now there is one button, "Someone saw them": type or speak, or choose "Tap the map instead" for the empty form with one question at a time. Texts changed in all five languages. `sw.js` v58.
+- **Why:** BenStew found the second button useless, and the two looked like the same thing.
+- **Decisions:** the form by hand stays, because Talk needs a signal.
+- **How it was checked:** on a phone-sized screen: by hand, typed with the AI unreachable, and switching between the two; each sighting reached the map. `node --test` passes.
+- **Not done:** the new Spanish, French, Chinese and Japanese texts were not read by native speakers.
+
 ### Voice mode is online
 - **Date:** 2026-12-26
 - **What changed:** BenStew set the Worker's three keys, which turned voice mode on for the live site. `tools/browser/voice-live.mjs` can now test the published site (`SITE`, `WORKER`).

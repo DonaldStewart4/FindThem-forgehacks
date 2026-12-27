@@ -152,8 +152,9 @@
           <div id="leader-warnings" class="leader-warnings" role="alert" hidden></div>
         </div>
 
-        <!-- Report box: type or speak a report; it fills in the sighting form or a message,
-             and nothing is added until the person checks it and taps the button. -->
+        <!-- "Someone saw them": the one button for reports. Type or speak, and it fills in the
+             sighting form or a message; or open the form by hand and tap the map. Nothing is
+             added until the person checks it and taps the button. -->
         <button id="report-open" class="big" type="button" aria-expanded="false" data-i18n="reportOpen"></button>
         <div id="report-box" class="sub-form" hidden>
           <p class="help" data-i18n="reportHint"></p>
@@ -167,10 +168,10 @@
           <!-- Safety warnings read from the report (water, vehicle, emergency...). Never auto-hidden. -->
           <div id="report-flags" class="flags" role="alert" hidden></div>
           <p class="note" data-i18n="reportPrivacy"></p>
+          <button id="report-sighting" class="big" type="button" data-i18n="sightingStart"></button>
         </div>
 
         <!-- Sighting: tap the map, fill in the form, and the map updates. -->
-        <button id="report-sighting" class="big" type="button" aria-pressed="false" data-i18n="sightingStart"></button>
         <div id="sighting-form" class="sub-form" hidden>
           <div id="sighting-flags" class="flags" role="alert" hidden></div>
           <p id="sighting-check" class="note warn" hidden data-i18n="reportCheck"></p>

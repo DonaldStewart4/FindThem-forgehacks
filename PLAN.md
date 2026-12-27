@@ -8,6 +8,7 @@
 - [x] Less clutter: Search / Team / Details, one map key
 - [x] Easier map: muted streets, highlighter colors, one route at a time, routes A–C
 - [x] Old work in `old-work/`, credits with links
+- [x] One button for sightings instead of two
 
 ## To do
 - [x] OpenRouter key in, model chosen (Claude Haiku 5.5)

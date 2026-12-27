@@ -588,7 +588,6 @@ function renderModeUI() {
   if (mode && document.body.classList.contains('panel-full')) setPanelFull(false);
   els.setLastSeen.setAttribute('aria-pressed', String(mode === 'lastSeen'));
   els.addFamiliar.setAttribute('aria-pressed', String(mode === 'familiar'));
-  els.reportSighting.setAttribute('aria-pressed', String(mode === 'sighting'));
   els.homeTap.setAttribute('aria-pressed', String(mode === 'home'));
 
   // Button labels change with the state, so it's clear what pressing them does.
@@ -2153,6 +2152,7 @@ function saveSighting() {
 
 function toggleReportBox() {
   const opening = els.reportBox.hidden;
+  if (opening && state.mode === 'sighting') closeSightingForm(); // one of the two at a time
   if (opening) showTab('team');
   els.reportBox.hidden = !opening;
   els.reportOpen.setAttribute('aria-expanded', String(opening));
@@ -3380,7 +3380,11 @@ function start() {
   els.language.addEventListener('change', () => applyLanguage(els.language.value));
   els.units.addEventListener('click', () => applyUnits(state.units === 'imperial' ? 'metric' : 'imperial'));
   els.moreSpots.addEventListener('click', () => { state.showAllSpots = !state.showAllSpots; renderSpots(); });
-  els.reportSighting.addEventListener('click', () => (state.mode === 'sighting' ? closeSightingForm() : openSightingForm()));
+  // "Tap the map instead": the empty form, one question at a time.
+  els.reportSighting.addEventListener('click', () => {
+    if (!els.reportBox.hidden) toggleReportBox();
+    openSightingForm();
+  });
   els.sightingSave.addEventListener('click', saveSighting);
   els.sightingCancel.addEventListener('click', closeSightingForm);
   // A highlighted "not sure" field loses its highlight once the person changes it.
