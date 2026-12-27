@@ -1,0 +1,23 @@
+# Cloudflare Worker settings for the FindThem LLM proxy.
+# NO SECRETS HERE. API keys are environment variables of the Worker, set as secrets:
+#   npx wrangler secret put TYPESAFE_API_KEY     (Jev: reads reports; needed for the report box)
+#   npx wrangler secret put DEEPGRAM_API_KEY     (optional voice bot: speech → text)
+#   npx wrangler secret put ELEVENLABS_API_KEY   (optional voice bot: reads the form back aloud)
+# For `npx wrangler dev` on your computer, put them in proxy/.dev.vars instead
+# (copy .dev.vars.example; that file is gitignored).
+name = "findthem-proxy"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Only this website may call the proxy (no trailing slash). Use "*" to allow any site
+# while testing from your own computer.
+ALLOWED_ORIGIN = "https://donaldstewart4.github.io"
+# POST /say (proxy/say.js): the text LLM that words short replies. The key is a secret:
+#   npx wrangler secret put LLM_API_KEY
+# Without it, /say always answers with the fixed templates (replies.js), which is safe.
+LLM_PROVIDER = "anthropic"        # or "openai-compatible" (any /chat/completions API; then set LLM_MODEL and LLM_BASE_URL)
+LLM_MODEL = "claude-opus-5-5"
+# LLM_BASE_URL = "https://api.example.com/v1"
+# Optional: a different ElevenLabs voice (find ids in your ElevenLabs voice library).
+# ELEVENLABS_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"
