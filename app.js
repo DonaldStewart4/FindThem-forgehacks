@@ -152,12 +152,13 @@ function newEventId() {
 }
 
 // Small helpers for remembering settings (language, units) on this phone.
-// Wrapped in try/catch because private browsing can block storage.
+// Wrapped in try/catch because private browsing can block storage. The names start with "forge-"
+// because the EvoHacks site shares this web address, and so this storage.
 function remember(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* not saved, that's fine */ }
+  try { localStorage.setItem('forge-' + key, value); } catch { /* not saved, that's fine */ }
 }
 function recall(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try { return localStorage.getItem('forge-' + key); } catch { return null; }
 }
 
 // ---- Page elements ---------------------------------------------------------------
@@ -3402,7 +3403,7 @@ function start() {
   window.addEventListener('online', () => showOnlineState(true));
   window.addEventListener('offline', () => { showOnlineState(false); showStreetLines(); });
   // Another tab on this phone changed the send queue: refresh the "waiting for signal" count.
-  window.addEventListener('storage', (e) => { if (e.key === 'findthem-queue') renderLiveStatus(); });
+  window.addEventListener('storage', (e) => { if (e.key === 'findthem-forge-queue') renderLiveStatus(); });
   try { state.home = JSON.parse(recall('home')); } catch { state.home = null; }
   showHomeSaved();
   drawPins();

@@ -33,7 +33,7 @@
 //
 // This file has no page (DOM) code and no UI text, so tests/sync.test.js can run it in Node.
 
-const QUEUE_KEY = 'findthem-queue';
+const QUEUE_KEY = 'findthem-forge-queue';
 
 // The version of the map engine this phone runs. Two phones with different values may draw
 // different maps from the same case and events, so a phone joining a search made by another

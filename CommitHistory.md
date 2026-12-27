@@ -6,6 +6,13 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Ready for GitHub Pages, next to the EvoHacks site
+- **Date:** 2026-12-26
+- **What changed:** `sw.js` (v56), `data.js`, `sync.js`, `app.js`: everything saved on the phone has "forge" in its name.
+- **Why:** both sites live at donaldstewart4.github.io. Browsers share storage between them, and each service worker would have deleted the other site's offline copy.
+- **How it was checked:** `node --test`, and the live site after publishing.
+- **Not done:** voice mode online. It needs the new Worker and its keys; until then the Talk button opens the typed and spoken report box.
+
 ### Whole spoken conversations with the real services
 - **Date:** 2026-12-26
 - **What changed:**

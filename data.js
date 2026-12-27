@@ -42,7 +42,7 @@ const WALKABLE =
 const CREEK_WATERWAYS = ['stream', 'ditch', 'drain', 'canal'];
 
 // IndexedDB names.
-const DB_NAME = 'findthem';
+const DB_NAME = 'findthem-forge'; // its own, apart from the EvoHacks site at the same web address
 const DB_STORE = 'areas';
 
 // ---- Building the Overpass query ----------------------------------------------

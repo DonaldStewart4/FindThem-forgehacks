@@ -1,8 +1,10 @@
 // sw.js: the service worker. It lets FindThem open and work with no signal.
 // Bump CACHE_VERSION whenever any app file changes, so phones fetch the new copies.
-const CACHE_VERSION = 'v55';
-const SHELL_CACHE = 'findthem-shell-' + CACHE_VERSION;
-const TILE_CACHE = 'findthem-tiles'; // kept across versions; tiles don't change with our code
+const CACHE_VERSION = 'v56';
+// "forge" is in every name on purpose: the EvoHacks site has the same web address up to the folder,
+// and its service worker deletes any other 'findthem-shell-' copy it finds.
+const SHELL_CACHE = 'findthem-forge-shell-' + CACHE_VERSION;
+const TILE_CACHE = 'findthem-forge-tiles'; // kept across versions; tiles don't change with our code
 const MAX_TILES = 2000;              // oldest tiles are deleted past this many
 
 // The "app shell": files the app needs to start offline.
@@ -44,7 +46,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) => Promise.all(
       names
-        .filter((n) => n.startsWith('findthem-shell-') && n !== SHELL_CACHE)
+        .filter((n) => n.startsWith('findthem-forge-shell-') && n !== SHELL_CACHE)
         .map((n) => caches.delete(n))
     )).then(() => self.clients.claim())
   );
