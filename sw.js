@@ -1,6 +1,6 @@
 // sw.js: the service worker. It lets FindThem open and work with no signal.
 // Bump CACHE_VERSION whenever any app file changes, so phones fetch the new copies.
-const CACHE_VERSION = 'v56';
+const CACHE_VERSION = 'v57';
 // "forge" is in every name on purpose: the EvoHacks site has the same web address up to the folder,
 // and its service worker deletes any other 'findthem-shell-' copy it finds.
 const SHELL_CACHE = 'findthem-forge-shell-' + CACHE_VERSION;

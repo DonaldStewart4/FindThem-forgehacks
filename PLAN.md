@@ -16,7 +16,8 @@
 - [x] Listening tested with the real Deepgram, all five languages
 - [x] All three keys work; whole spoken conversations with the real services
 - [ ] Talk to it with your own voices, with noise around (both)
-- [ ] Deploy the Worker as `findthem-forge-proxy`, set its three secrets, put its address in `config.js`
+- [x] Worker `findthem-forge-proxy` is online and the site points to it
+- [ ] Its three secrets (BenStew), then a voice test on the live site
 - [x] GitHub Pages: https://donaldstewart4.github.io/FindThem-forge-hacks/
 - [ ] Try it on a real phone, outside
 - [ ] Devpost: finish `DEVPOST.md`, record the 2–3 minute video

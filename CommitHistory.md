@@ -6,6 +6,13 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### The site points to its own Worker
+- **Date:** 2026-12-26
+- **What changed:** the Worker `findthem-forge-proxy` is online, and `config.js` uses it instead of the EvoHacks one. `sw.js` v57.
+- **Why:** voice mode needs the new routes.
+- **How it was checked:** the Worker answers requests from our site and refuses others. `node --test` passes.
+- **Not done:** voice mode online starts by itself once the three keys are set in the Worker. Until then Talk opens the report box.
+
 ### Ready for GitHub Pages, next to the EvoHacks site
 - **Date:** 2026-12-26
 - **What changed:** `sw.js` (v56), `data.js`, `sync.js`, `app.js`: everything saved on the phone has "forge" in its name.
