@@ -1,6 +1,6 @@
 # FindThem
 
-**Live site:** https://donaldstewart4.github.io/FindThem-forge-hacks/
+**Live site:** https://donaldstewart4.github.io/FindThem-forgehacks/
 
 **If someone is missing, call emergency services first (911 in the US).** FindThem helps a search get organized. It does not replace the police or search-and-rescue.
 
@@ -29,8 +29,8 @@ Made for ForgeHacks (`git diff evohacks-baseline` shows every line):
 ## Run it
 
 ```bash
-git clone https://github.com/DonaldStewart4/FindThem-forge-hacks.git
-cd FindThem-forge-hacks
+git clone https://github.com/DonaldStewart4/FindThem-forgehacks.git
+cd FindThem-forgehacks
 python3 -m http.server 8000
 ```
 

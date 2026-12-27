@@ -6,6 +6,12 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### The repo is now called FindThem-forgehacks
+- **Date:** 2026-12-27
+- **What changed:** the GitHub repo was renamed from FindThem-forge-hacks, so the live site moved to https://donaldstewart4.github.io/FindThem-forgehacks/. Links in `README.md` and `PLAN.md` updated.
+- **Why:** BenStew asked for the name.
+- **Decisions:** nothing in the app uses the name, so no app file changed. GitHub forwards the old repo link, but the old site address stops working.
+
 ### Tap the map to start, a green trail, and hold to say "found"
 - **Date:** 2026-12-27
 - **What changed:**

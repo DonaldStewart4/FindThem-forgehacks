@@ -23,7 +23,7 @@
 - [x] Worker `findthem-forge-proxy` is online and the site points to it
 - [x] Its three secrets are set, and voice mode answers on the live site
 - [ ] A full conversation on the live site over a good connection, on a real phone (both)
-- [x] GitHub Pages: https://donaldstewart4.github.io/FindThem-forge-hacks/
+- [x] GitHub Pages: https://donaldstewart4.github.io/FindThem-forgehacks/
 - [ ] Try it on a real phone, outside (also the green line)
 - [ ] Deploy the Worker again (new voice instructions)
 - [ ] Devpost: finish `DEVPOST.md`, record the 2–3 minute video
