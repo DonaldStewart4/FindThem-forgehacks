@@ -134,7 +134,7 @@ export class SentenceSplitter {
 
 // Takes out marks that would be read aloud ("**", "- ", emoji).
 export function cleanSpeech(sentence) {
-  return String(sentence).replace(/[*_#`>|~]+/g, '').replace(/^\s*[-•]\s+/, '').replace(/\p{Extended_Pictographic}|\uFE0F/gu, '')
+  return String(sentence).replace(/\[[^\]]*\]/g, '').replace(/[*_#`>|~]+/g, '').replace(/^\s*[-•]\s+/, '').replace(/\p{Extended_Pictographic}|\uFE0F/gu, '')
     .replace(/\s+/g, ' ').trim();
 }
 
@@ -143,10 +143,19 @@ const WHERE_RULES = { only: ['whereTheyAre'] };
 const PROMISE_RULES = { only: ['promise', 'medical'] };
 const SMALL = new Set([0, 1, 2, 3, 911, 112]); // "one step at a time", "place 2", emergency numbers
 
+// How to handle someone who is hurt: that is for the emergency operator, never for an AI.
+const FIRST_AID = [
+  /\b(move|lift|turn|sit|lay|stand|roll|shake|wake|warm|cover)\s+(him|her|them)\b/i,
+  /\b(put|apply|keep)\s+(firm\s+|direct\s+)?pressure\b|\bpress (on|down)\b|\bbandag|\btourniquet|\bstop the bleeding\b/i,
+  /\bno (lo|la|le) (mueva|muevas|levante|levantes)\b|\b(presione|presiona|vendaje|torniquete)\b/i,
+  /\bne (le|la) (deplacez|bougez|relevez|deplace|bouge)\b|\b(appuyez|bandage|garrot)\b/i,
+  /(不要(移动|挪动|搬动)|别动(他|她)|按压|包扎|止血)/, /(動かさない|圧迫|止血|包帯)/,
+];
+
 // May this sentence be spoken? facts = everything the AI was given (the screen summary, the
 // action results, what the person said). null = fine, otherwise the reason it is left out:
 //   'number'  → a number that is nowhere in the facts (a made-up distance or time)
-//   'promise' → "we'll find her", "don't worry", or medical advice
+//   'promise' → "we'll find her", "don't worry", or medical advice (also first aid)
 //   'where'   → "she is at the lake" (unless the person said it: then it's their own report)
 export function guardSentence(sentence, facts, { allowedNumbers = [] } = {}) {
   const known = new Set([...numbersIn(facts), ...allowedNumbers].map(Number));
@@ -154,7 +163,7 @@ export function guardSentence(sentence, facts, { allowedNumbers = [] } = {}) {
     if (typeof n !== 'number') continue; // Chinese numerals: the template check covers digits only
     if (!known.has(n) && !SMALL.has(n)) return 'number';
   }
-  if (bannedReason(sentence, { ...PROMISE_RULES })) return 'promise';
+  if (bannedReason(sentence, { ...PROMISE_RULES }) || FIRST_AID.some((re) => re.test(plain(sentence)))) return 'promise';
   if (!sentence.trim().endsWith('?') && bannedReason(sentence, { ...WHERE_RULES, allowedText: facts })) return 'where';
   return null;
 }
@@ -268,7 +277,7 @@ export class Agent {
       this.onEmergency();
       const line = templateReply('emergency', { number: this.emergencyNumber }, lang);
       this.say(line);
-      note = `\n(app: it already told them "${line}" and put the call button on screen. Don't repeat that.)`;
+      note = `\n(app: it already told them "${line}" and put the call button on screen. Don't repeat that, and give no first aid. In one short sentence, ask where they are if you don't know.)`;
     }
     await this.exchange(words + note, held);
   }

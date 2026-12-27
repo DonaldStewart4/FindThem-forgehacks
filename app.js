@@ -1797,7 +1797,7 @@ function takeTask(option) {
   if (!ev.track || !ev.track.length) delete ev.track; // "stand here" tasks have no trail
   ev.searchMin = Math.min(600, Math.max(0, ev.searchMin));
   // The warnings it was offered with are kept too, so they stay on the card while I hold it.
-  state.heldRoute = { taskId: option.taskId, route: option.route, warnings: ((option.danger && option.danger.warnings) || []).slice() };
+  state.heldRoute = { taskId: option.taskId, option, route: option.route, warnings: ((option.danger && option.danger.warnings) || []).slice() };
   state.selectedTask = option.taskId;
   if (recordEvent(ev)) showStatus(t('taskTaken'));
 }
@@ -3218,6 +3218,15 @@ const voiceApp = {
   routes: () => {
     const mine = state.plan && !state.found && state.plan.searchers.find((x) => x.searcherId === state.searcherId);
     return (mine && mine.options) || [];
+  },
+  // The route I'm searching. While the plan is being redone (right after a sighting) it is
+  // missing from the list for a moment, but I still hold it.
+  heldRoute() {
+    if (state.found) return null;
+    const listed = voiceApp.routes().find((o) => o.keep);
+    if (listed) return listed;
+    const mine = state.heldRoute;
+    return mine && mine.option && stillHolding(mine.taskId) ? mine.option : null;
   },
   searchers: () => Object.entries(state.searchers || {})
     .filter(([id, p]) => id !== state.searcherId && p && typeof p.lat === 'number' && (Date.now() - (p.at || 0)) / 60000 < SEARCHER_STALE_MIN)

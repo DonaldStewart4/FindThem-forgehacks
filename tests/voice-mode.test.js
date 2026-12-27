@@ -1,7 +1,7 @@
 // Voice mode's safety rules and its conversation, without any network (voice/*.js, proxy/converse.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyAnswer, isEcho, SentenceSplitter, guardSentence, Agent } from '../voice/agent.js';
+import { classifyAnswer, isEcho, SentenceSplitter, guardSentence, cleanSpeech, Agent } from '../voice/agent.js';
 import { createTools, findCorner } from '../voice/tools.js';
 import { TOOL_NAMES, cleanMessages, simplifyStream, buildConverseRequest } from '../proxy/converse.js';
 globalThis.document ??= { documentElement: {}, querySelectorAll: () => [], title: '' }; // setLanguage updates the page
@@ -46,11 +46,15 @@ test('sentences come out whole, and numbers stay in one piece', () => {
   assert.deepEqual([...s.push('It is 1.2 miles away. Go no'), ...s.push('w. '), ...s.flush()].map((x) => x.trim()), ['It is 1.2 miles away.', 'Go now.']);
 });
 
+test('notes meant for the AI are never read out', () => {
+  assert.equal(cleanSpeech('[asks first] **Route A** is next.'), 'Route A is next.');
+});
+
 test('made-up numbers, promises and claims about where they are get dropped', () => {
   const facts = { emergency_number: '911', first_places_to_check: [{ number: 1, chance: '16%' }] };
   const ok = (line) => guardSentence(line, JSON.stringify(facts)) === null;
-  for (const line of ['We will find her.', 'She is at the lake.', 'It is 0.9 miles away.']) assert.equal(ok(line), false, line);
-  for (const line of ['You are doing the right things.', 'The chance there is 16%.', 'The first place to check is the creek.']) assert.equal(ok(line), true, line);
+  for (const line of ['We will find her.', 'She is at the lake.', 'It is 0.9 miles away.', 'Do not move her while you wait for help.', 'Keep pressure on the wound.', 'No la mueva.', '不要移动她。']) assert.equal(ok(line), false, line);
+  for (const line of ['You are doing the right things.', 'The chance there is 16%.', 'The first place to check is the creek.', 'I can move the map for you.', 'Keep moving along the path.']) assert.equal(ok(line), true, line);
 });
 
 // ---- A conversation ---------------------------------------------------------------------------

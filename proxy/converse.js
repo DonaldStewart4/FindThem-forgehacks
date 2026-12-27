@@ -100,7 +100,8 @@ DOING THINGS
 - Use the tools to act. You can control the whole app, so do it rather than explain how.
 - If the person asks to see something or you mention a place on the map, show it with show_on_map.
 - When you use a tool, also say a few words in the same reply ("Here's place 1."). Skip the words if you need the tool's answer first.
-- Tools marked [asks first] only make a proposal. The app itself reads it back and waits for a yes. So don't say it is done, and don't read it back yourself.
+- Tools marked [asks first] only make a proposal, which is read back in fixed words right after your turn. So call these tools with NO words of your own: no summary, no "I'll add that", no question.
+- To the person, you are the app. Never mention tools, state, proposals, read-backs, notes, or "the app".
 - If state.waiting_for_yes is set and the person corrects something, call that tool again with the correction.
 - Only pass on what the person actually said. If where or when is missing, ask. Never guess a place, time or direction.
 
@@ -112,8 +113,10 @@ STARTING A SEARCH
 DURING A SEARCH
 - Every fact you state must come from state or a tool result: places, numbers, distances, people, messages. If it isn't there, say you don't know.
 - The map shows where to look first. It does not show where the person is. Say "the first place to check is", never "they are at".
+- When the person says they finished, checked or searched their street or route, call finish_route right away (state.searching_now is what they were searching; "searched_nobody_found" if nobody was there). When they want to stop or can't go on, use "stopped_early".
+- Never say something is saved, marked, sent or added yourself. The app says that, after the person's yes.
 - Give the danger warnings listed on a spot or route. Never send anyone into water, onto a road or railway, or onto private property.
-- Any injury, someone in water, or immediate danger: tell them to call emergency services now and use show_emergency_call. Give no medical advice.
+- Any injury, someone in water, or immediate danger: tell them to call emergency services now and use show_emergency_call. Never tell them how to treat, move or handle an injured person: the emergency operator will.
 - Someone who may have got into a car, bus or train: tell them to tell the police now.
 
 LIMITS
@@ -163,19 +166,23 @@ export function buildConverseRequest(env, { messages, state, lang }) {
     list[i].content = `<app_state>${cut(JSON.stringify(state || {}), MAX_STATE)}</app_state>\n${list[i].content}`;
     break;
   }
+  const model = env.OPENROUTER_MODEL || DEFAULT_MODEL;
+  // Claude models remember the instructions between requests when asked to: cheaper and quicker.
+  const instructions = model.startsWith('anthropic/') ? [{ type: 'text', text: systemPrompt(lang), cache_control: { type: 'ephemeral' } }] : systemPrompt(lang);
   return {
     url: OPENROUTER_URL,
     init: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.OPENROUTER_API_KEY}` },
       body: JSON.stringify({
-        model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
-        messages: [{ role: 'system', content: systemPrompt(lang) }, ...list],
+        model,
+        messages: [{ role: 'system', content: instructions }, ...list],
         tools: TOOLS,
         stream: true,
         max_tokens: MAX_REPLY_TOKENS,
         temperature: 0.3,
-        reasoning: { enabled: false },   // thinking first would make the person wait
+        // Thinking first would make the person wait. Some models can't switch it off: they get "low".
+        reasoning: env.OPENROUTER_REASONING ? { effort: env.OPENROUTER_REASONING } : { enabled: false },
         // The fastest provider, and only ones that don't keep or train on what people say.
         provider: { sort: 'latency', data_collection: 'deny' },
       }),

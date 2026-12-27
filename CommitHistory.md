@@ -6,6 +6,18 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Voice mode: first runs with the real AI model
+- **Date:** 2026-12-26
+- **What changed:**
+  - `tools/voice-speed.mjs` (new): times models on 9 realistic requests and checks that they choose the right app action.
+  - `proxy/converse.js`: clearer instructions (finish a route when told so, no words around a read-back, never mention "the app", no first aid), the instructions are cached for Claude models, `OPENROUTER_REASONING` for models that must think first.
+  - `voice/agent.js`: first-aid advice is blocked, notes in [brackets] are never spoken. `voice/tools.js`, `app.js`: the route being searched is still known while the route list is being redone.
+  - `sw.js`: v51.
+- **Why:** in the first real conversation the AI read out "[asks first]", said "do not move her", and thought a route had never been started.
+- **Decisions:** Claude Haiku 5.5 stays: 21 of 21 right after the new instructions, first words after about 0.7 s. GPT-5.6 Luna got 8 of 14 and once claimed a route was marked when it wasn't; Gemini 3.1 and 3.5 Flash-Lite and gpt-oss-120b were not quicker here.
+- **How it was checked:** `node --test`; the timing script; a typed conversation between the real model and the real app in headless Chrome.
+- **Not done:** real listening and speaking (ElevenLabs refused the key as invalid). The network was very slow during part of the timing (up to 9 s to answer a ping), so the speed comparison between models is rough.
+
 ### Voice mode, a calmer screen, and the ForgeHacks documents
 - **Date:** 2026-12-26
 - **What changed:**

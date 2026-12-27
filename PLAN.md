@@ -10,8 +10,9 @@
 - [x] Old work in `old-work/`, credits with links
 
 ## To do
-- [ ] Put the OpenRouter and ElevenLabs keys in `proxy/.dev.vars` (BenStew)
-- [ ] Live run: time the model, listen to the voice, talk to it with noise around (both)
+- [x] OpenRouter key in, model chosen (Claude Haiku 5.5)
+- [ ] A working ElevenLabs key in `proxy/.dev.vars` (BenStew)
+- [ ] Live run: listen to the voice, talk to it with noise around (both)
 - [ ] Deploy the Worker as `findthem-forge-proxy`, set its two secrets, put its address in `config.js`
 - [ ] Turn on GitHub Pages for this repo
 - [ ] Try it on a real phone, outside

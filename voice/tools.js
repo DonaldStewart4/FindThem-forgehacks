@@ -136,7 +136,12 @@ export function createTools(app) {
   // ---- What is on the screen, for the AI ----------------------------------------------------
 
   const routes = () => app.routes().map((o, i) => ({ option: o, letter: LETTERS[i] })).filter((r) => r.letter);
-  const heldRoute = () => routes().find((r) => r.option.keep) || null;
+  const heldRoute = () => {
+    const option = app.heldRoute();
+    if (!option) return null;
+    const listed = routes().find((r) => r.option.taskId === option.taskId);
+    return { option, letter: listed ? listed.letter : '' };
+  };
   const warningsOf = (option) => ((option.danger && option.danger.warnings) || []).map((code) => app.warningText(code)).filter(Boolean);
   const danger = (spot) => {
     if (spot.hazard) return t('hazard');
@@ -172,10 +177,12 @@ export function createTools(app) {
     out.first_places_to_check = state.lastSpots.slice(0, 5).map((spot, i) => ({
       number: i + 1, what: app.spotTitle(spot), chance: app.formatPercent(spot.probability), danger: danger(spot),
     }));
+    const held = heldRoute();
+    if (held) out.searching_now = { what: app.taskTitle(held.option), letter: held.letter || undefined };
     out.routes = routes().map(({ option, letter }) => ({
       letter, what: app.taskTitle(option), chance: app.formatPercent(option.posGain),
       walk_there_min: Math.round(option.travelMin), search_min: Math.round(option.searchMin),
-      warnings: warningsOf(option), being_searched_by_this_person: Boolean(option.keep) || undefined,
+      warnings: warningsOf(option),
     }));
     out.sightings = events.filter((e) => e.type === 'sighting').slice(-5).map((e) => ({
       near: streetNear(e) || undefined, seen_min_ago: minutesSince(e.at, now) + (e.minutesSince || 0), note: e.note || undefined, reported_by: e.by || undefined,
@@ -359,7 +366,7 @@ export function createTools(app) {
     take_route({ letter }) {
       const missing = needMap();
       if (missing) return missing;
-      if (heldRoute()) return no(`they are already searching route ${heldRoute().letter}: finish that one first`);
+      if (heldRoute()) return no(`they are already searching "${app.taskTitle(heldRoute().option)}": finish that one first`);
       const r = routes().find((x) => x.letter === letter);
       if (!r) return no(`the routes are ${routes().map((x) => x.letter).join(', ') || 'not ready yet'}`);
       app.showRoute(r.option);
