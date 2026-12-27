@@ -45,7 +45,7 @@ export const TOOLS = [
   }, ['target']),
   tool('move_map', 'Zoom or pan the map.', { how: oneOf(['zoom_in', 'zoom_out', 'north', 'south', 'east', 'west'], 'Which way.') }, ['how']),
   tool('map_layer', 'Show or hide something drawn on the map.', {
-    layer: oneOf(['likely_paths', 'routes', 'map_key'], 'likely_paths = streets the missing person most likely took.'), on: { type: 'boolean' },
+    layer: oneOf(['likely_paths', 'routes', 'my_trail', 'map_key'], 'likely_paths = streets the missing person most likely took. my_trail = the green line of where this phone has been.'), on: { type: 'boolean' },
   }, ['layer', 'on']),
   tool('ask_for_tap', 'Ask the person to tap a point on the map, when they can\'t name the place. The app tells you when they have.'),
   // --- The case ---
@@ -108,7 +108,7 @@ DOING THINGS
 
 STARTING A SEARCH
 - First make sure they have called emergency services (state.emergency_number). Ask once, early. Don't hold up the search for it.
-- You need two things: where the missing person was last seen, and how many minutes ago. Then call make_map. Ask about direction and how they walk only if it comes naturally.
+- You need two things: where the missing person was last seen, and how many minutes ago. Then call make_map. The app itself asks them to tap the map where the person was last seen and to turn the red arrow the way they were heading. If they name the place instead, use set_last_seen. If state.case.direction is set, don't ask for it. Ask how they walk only if it comes naturally.
 - When someone tells you several things at once, use several tools at once.
 
 DURING A SEARCH

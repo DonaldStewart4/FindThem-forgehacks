@@ -20,9 +20,8 @@ async function volunteer(id, lat, lng) {
   await tab.send('Network.setBypassServiceWorker', { bypass: true });
   await tab.send('Browser.grantPermissions', { permissions: ['geolocation'], origin: 'http://localhost:8000' }).catch(() => {});
   await tab.send('Emulation.setGeolocationOverride', { latitude: lat, longitude: lng, accuracy: 8 });
-  // Both tabs share one browser profile, so give each its own searcher id; and answer "OK" to
-  // the "tell everyone they were found?" question.
-  await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('searcherId', '${id}'); window.confirm = () => true;` });
+  // Both tabs share one browser profile, so give each its own searcher id.
+  await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('forge-searcherId', '${id}')` });
   return tab;
 }
 const text = (tab, sel) => tab.eval(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((el) => el.textContent.trim().replace(/\\s+/g, ' ')).join(' | ')`);
@@ -102,6 +101,8 @@ console.log('   same top spots after the correction:', (await text(a, '#spots li
 
 // ---- 4. Ben reports the person found ------------------------------------------------------------
 await b.eval('document.getElementById("found-button").click()');
+await b.eval('document.getElementById("found-hold").dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }))'); // hold the button
+await sleep(3300);
 await a.waitFor('!document.getElementById("found-banner").hidden', 20000, 'Ana sees "found"');
 await sleep(500);
 console.log('\n4. Ana\'s banner:', await a.eval('document.getElementById("found-banner").textContent'));

@@ -63,7 +63,25 @@ check('the microphone streams 16 kHz sound', sound.chunks > 5 && sound.loud > 0 
 check('it asks for turn prediction', /eager_eot_threshold=/.test(sound.urls[0]) && /model=flux-general-en/.test(sound.urls[0]), sound.urls);
 check('the pass is not in the address', sound.passes[0] === 'bearer' && !sound.urls[0].includes(sound.passes[1]), sound);
 
+// A new search starts with a tap on the map, then the arrow, then the minutes.
+check('the greeting asks for a tap and the direction', /tap on the map/.test((await look()).caption) && /direction/.test((await look()).caption), await look());
+const pointer = async (steps) => { for (const [type, x, y] of steps) { await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }); await sleep(60); } };
+await pointer([['mousePressed', 190, 300], ['mouseReleased', 190, 300]]);
+await tab.waitFor("/minutes ago/.test(look().caption)", 8000, 'the next step after the tap');
+check('a tap sets the spot, and it asks for the direction and the minutes', await tab.eval("document.querySelectorAll('.dir-arrow').length === 1 && /red arrow/.test(look().caption)"), await look());
+await sleep(1500); // the map moves to the spot
+const head = await tab.eval("(() => { const b = document.querySelector('.dir-head').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()");
+const hub = await tab.eval("(() => { const b = document.querySelector('.dir-arrow').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()");
+await pointer([['mousePressed', head.x, head.y], ['mouseMoved', hub.x + 40, hub.y - 40], ['mouseMoved', hub.x + 70, hub.y], ['mouseReleased', hub.x + 70, hub.y]]);
+check('dragging the arrow sets the direction', await tab.eval("document.getElementById('direction').value === 'E'"), await tab.eval("document.getElementById('direction').value"));
+await shot('0c-arrow');
+await quiet('that to end', 20000);
+
 await say('start the demo');
+await tab.waitFor('look().card', 8000, 'the read-back before the demo');
+await quiet('that to end', 20000);
+await sleep(1300);
+await say('yes');
 await tab.waitFor("!document.getElementById('legend').hidden", 60000, 'the demo map');
 await tab.waitFor("/map is ready/i.test(look().caption)", 20000, 'the map-ready news');
 check('the app speaks up by itself when the map is ready', true);

@@ -36,6 +36,8 @@ body {
   flex: none;
   background: var(--red);
   padding-top: env(safe-area-inset-top);  /* stay below the phone's notch */
+  position: relative;
+  z-index: 1300;                          /* always on top, also over the "found" window */
 }
 #call-link {
   display: block;
@@ -630,12 +632,14 @@ button.big[aria-pressed="true"] { animation: pulse 1.4s ease-in-out infinite; }
 }
 #legend-toggle::after { content: ' ▾'; }
 #legend.folded #legend-toggle::after { content: ' ▸'; }
-#legend-body { padding: 0 14px 12px; }
-#legend .map-toggles { margin-top: 10px; }
+#legend { max-height: calc(100% - 20px); overflow-y: auto; }  /* a short map: the key scrolls */
+#legend-body { padding: 0 14px 10px; }
+#legend .map-toggles { margin-top: 6px; gap: 4px; }
+#map-wrap.key-open .map-mic { display: none; }
 /* While the map waits for a tap, the panel gets shorter so there's more map to tap on. */
 body.picking #panel { max-height: 38dvh; }
 @media (min-width: 900px) { body.picking #panel { max-height: none; } } /* side panel: no need to shrink */
-#legend p { margin: 4px 0; display: flex; align-items: center; gap: 6px; }
+#legend p { margin: 2px 0; display: flex; align-items: center; gap: 6px; }
 #legend .legend-title { font-weight: 700; }
 .swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .swatch.red { background: rgba(200, 0, 20, 0.75); }
@@ -846,8 +850,7 @@ button.found { border-color: #2e7d32; color: #1b5e20; }
 #banner { position: relative; }
 .bar-button {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  top: calc(env(safe-area-inset-top) + 6px); /* beside the call link, also when the yellow offline strip is under it */
   max-width: 28%;
   min-height: 36px;
   padding: 4px 10px;
@@ -1081,3 +1084,67 @@ body.voice-on #map-wrap.searching #progress, body.voice-on #progress { top: 70px
 @media (prefers-reduced-motion: reduce) {
   .voice-mark, #voice-orb span { animation: none !important; }
 }
+
+/* ---- "They've been found": the window with the button you hold for 3 seconds ---- */
+#found-window {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;                       /* above the map and voice bar, under the emergency bar */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 16px 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+#found-window[hidden] { display: none; }
+.found-box {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 400px);
+  padding: 20px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+.found-box h2 { margin: 0 44px 8px 0; font-size: 22px; line-height: 1.25; }  /* room for the X */
+.found-box p { margin: 0 0 16px; }
+#found-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: #eee;
+  color: #111;
+  font-size: 20px;
+  cursor: pointer;
+}
+#found-hold {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  border-radius: 12px;
+  background: #2e7d32;
+  color: #fff;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;                  /* a long press must not scroll, select text or open a menu */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#found-hold-text { position: relative; }
+/* The darker part fills from left to right while the button is held (3 s, like FOUND_HOLD_MS). */
+.hold-fill { position: absolute; inset: 0; background: #0f3d13; transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+#found-hold.holding .hold-fill { transform: scaleX(1); transition: transform 3s linear; }
+
+/* The green "where I've been" button in the map key. */
+.map-toggles button.trail { border-color: #00752f; color: #00752f; }
+.map-toggles button.trail[aria-pressed="true"] { background: #00752f; color: #fff; }

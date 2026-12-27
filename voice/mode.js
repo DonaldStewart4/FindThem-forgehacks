@@ -144,6 +144,7 @@ export function createVoiceMode(app, els) {
     showProposal(null);
     refreshLook();
     app.voiceStarted();
+    if (!app.state.lastSeen && !app.state.prediction) app.waitForLastSeen(() => lastSeenTapped(s));
     s.frame = requestAnimationFrame(animate);
     s.quietTimer = setInterval(() => {
       if (Date.now() - s.heardAt < QUIET_END_MS || s.mouth.playing || s.thinking) return;
@@ -158,11 +159,29 @@ export function createVoiceMode(app, els) {
     s.connecting = false;
     refreshLook();
     if (!s.agent.history.length) {
-      const greeting = t(app.state.found ? 'voiceGreetFound' : app.state.prediction ? 'voiceGreetMap' : 'voiceGreet', { number: app.state.emergencyNumber });
+      const { found, prediction, lastSeen, emergencyNumber } = app.state;
+      // A new search: call for help first, then tap where they were last seen. If that spot is
+      // already on the map, it goes on to the direction and the time.
+      const greeting = found ? t('voiceGreetFound') : prediction ? t('voiceGreetMap')
+        : `${t('voiceGreet', { number: emergencyNumber })} ${t(lastSeen ? 'vdHowLong' : 'voiceTapWhere')}`;
       s.agent.remember('user', '(app: voice mode started)');
       s.agent.remember('assistant', greeting);
       s.mouth.say(greeting);
     }
+  }
+
+  // They tapped where the person was last seen. The next step is always the same, so it is said
+  // at once, without asking the AI.
+  function lastSeenTapped(s) {
+    if (session !== s || s.connecting) return; // tapped before the greeting: that says it
+    s.heardAt = Date.now();
+    s.mouth.stop();
+    s.agent.interrupt();
+    s.agent.setPending(null); // a place being read back is replaced by the tap
+    if (app.caseForm().minutes) { tell('they tapped where the person was last seen, and the minutes are already set. Call make_map'); return; }
+    s.agent.remember('user', '(app: they tapped the map: the last-seen point is set)');
+    s.agent.remember('assistant', t('vdHowLong'));
+    s.mouth.say(t('vdHowLong'));
   }
 
   // Opens the microphone, with Deepgram if it answers, otherwise the phone's own ears.

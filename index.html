@@ -309,6 +309,18 @@
     </div>
   </section>
 
+  <!-- "They've been found": a small window that asks once more. The button inside has to be held
+       for 3 seconds, so a stray tap can't end the search. It opens under the emergency bar, which
+       stays in view and can still be tapped. -->
+  <div id="found-window" hidden>
+    <div class="found-box" role="alertdialog" aria-modal="true" aria-labelledby="found-ask" aria-describedby="found-ends">
+      <button id="found-close" type="button" data-i18n-aria="close">✕</button>
+      <h2 id="found-ask" data-i18n="foundConfirm"></h2>
+      <p id="found-ends" data-i18n="foundEnds"></p>
+      <button id="found-hold" type="button"><span class="hold-fill"></span><span id="found-hold-text" data-i18n="foundHold"></span></button>
+    </div>
+  </div>
+
   <!-- The police hand-off sheet: plain text to copy, share or print. -->
   <dialog id="handoff-dialog">
     <pre id="handoff-text"></pre>

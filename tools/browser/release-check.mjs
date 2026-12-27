@@ -8,7 +8,6 @@ const tab = await Tab.open(9333);
 await tab.send('Network.enable');
 await tab.send('Network.setCacheDisabled', { cacheDisabled: true });
 await tab.send('Network.setBypassServiceWorker', { bypass: true });
-await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.confirm = () => true;' });
 await tab.go(`http://localhost:8000/?db=http://localhost:${process.argv[2] || 9000}`);
 await tab.waitFor('!!document.getElementById("demo")');
 await sleep(800);
@@ -63,6 +62,13 @@ console.log('with 10 minutes typed -> form closed:', await tab.eval('document.ge
 // Found.
 await tab.eval('document.getElementById("found-button").click()');
 await sleep(300);
+const holdAt = await tab.eval('(() => { const b = document.getElementById("found-hold").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()');
+const press = (type) => tab.send('Input.dispatchMouseEvent', { type, ...holdAt, button: 'left', clickCount: 1 });
+const windowOpen = () => tab.eval('!document.getElementById("found-window").hidden');
+await press('mousePressed'); await sleep(1500); await press('mouseReleased'); await sleep(2000);
+console.log('\nFOUND WINDOW: still open after letting go at 1.5 s:', await windowOpen());
+await press('mousePressed'); await sleep(3300); await press('mouseReleased');
+console.log('closed after holding 3 s:', !(await windowOpen()));
 const mode = await tab.eval('document.getElementById("tap-banner").hidden ? "" : document.getElementById("tap-banner-text").textContent');
 console.log('\nFOUND: tap banner:', mode);
 if (mode) {

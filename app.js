@@ -30,6 +30,7 @@ import * as sync from './sync.js';
 import * as report from './report.js';
 import { readLocally, findIntersections } from './quickread.js';
 import { getReply, templateReply } from './replies.js';
+import { addToTrail, trailLines, packTrail, unpackTrail } from './trail.js';
 import { databaseUrl, proxyUrl } from './config.js';
 import * as i18n from './i18n.js';
 import { t } from './i18n.js';
@@ -117,6 +118,7 @@ const state = {
   versionMismatch: false,  // this shared search was started on another engine version
   sharedCase: null,        // the shared case as the database has it (with every correction applied)
   caseSnapshot: null,      // the case form as last shown, to spot what I changed since
+  voiceTapFor: '',         // 'last_seen' while voice mode waits for a tap on where they were last seen
   voiceTap: null,          // { lat, lng } the last point tapped for voice mode ("tap the spot")
   onVoiceTap: null,        // what to do with that tap
   tab: 'details',          // the part of the panel that is open: 'search', 'team' or 'details'
@@ -262,6 +264,10 @@ const els = {
   units: $('units'),
   foundBanner: $('found-banner'),
   foundButton: $('found-button'),
+  foundWindow: $('found-window'),
+  foundClose: $('found-close'),
+  foundHold: $('found-hold'),
+  foundHoldText: $('found-hold-text'),
   leader: $('leader'),
   leaderLine: $('leader-line'),
   leaderWarnings: $('leader-warnings'),
@@ -285,6 +291,8 @@ const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 
+// The green trail lies under the pins and routes, above the likely areas.
+map.createPane('trail').style.zIndex = 390;
 // A map "pane" for the likely-area picture: above the tiles, below the street lines.
 map.createPane('likely');
 map.getPane('likely').style.zIndex = 350;
@@ -305,6 +313,7 @@ const layers = {
   found: L.layerGroup().addTo(map),     // the pin where the person was found
   pins: L.layerGroup().addTo(map),      // last-seen point, familiar places, sighting draft, home
   others: L.layerGroup().addTo(map),    // the other searchers' positions (green dots)
+  trail: L.layerGroup().addTo(map),     // the green line of where I've been
   me: L.layerGroup().addTo(map),        // my own GPS position (blue dot)
   voice: L.layerGroup().addTo(map),     // the ring around what the voice is talking about
 };
@@ -395,7 +404,8 @@ function drawDirectionArrow() {
   // is made, the arrow is only shown while "What you know" is open (it crowded the map).
   if (!state.lastSeen || state.mode === 'lastSeen') return;
   if (state.prediction && (!els.caseInputs.open || state.tab !== 'details')) return;
-  if (document.body.classList.contains('voice-on')) return; // in voice mode the direction is asked for out loud
+  // In voice mode it is there until the map is made; after that a new direction is said out loud.
+  if (document.body.classList.contains('voice-on') && (state.prediction || els.run.disabled)) return;
 
   const dir = els.direction.value;
   dirMarker = L.marker(state.lastSeen, {
@@ -832,6 +842,7 @@ function onDownloadProgress(info) {
 
 function setBusy(busy) {
   els.run.disabled = busy;
+  drawDirectionArrow(); // in voice mode the arrow goes once the map is being made
   els.demo.disabled = busy;
 }
 
@@ -1828,10 +1839,44 @@ function foundEvent() {
   return currentEvents().filter((e) => e.type === 'found').sort((x, y) => x.at - y.at)[0] || null;
 }
 
-// The "They've been found" button: asks once, then records where (my position, or a map tap).
-function onFoundButton() {
+// The "They've been found" button opens a small window that asks once more. Its button has to be
+// held down for 3 seconds, because this ends the search on every phone and can't be undone.
+const FOUND_HOLD_MS = 3000; // the fill in style.css (.hold-fill) takes as long
+let holdTimer = null;
+
+function openFoundWindow() {
   if (!state.prediction || state.found) return;
-  if (!window.confirm(t('foundConfirm'))) return;
+  els.foundWindow.hidden = false;
+  // The rest of the page can't be used while it asks. The emergency bar still can.
+  els.mapWrap.inert = true;
+  els.panel.inert = true;
+  els.foundClose.focus();
+}
+function closeFoundWindow() {
+  if (els.foundWindow.hidden) return;
+  stopHolding();
+  els.foundWindow.hidden = true;
+  els.mapWrap.inert = false;
+  els.panel.inert = false;
+  if (!els.foundButton.hidden) els.foundButton.focus({ preventScroll: true });
+}
+function startHolding() {
+  if (holdTimer) return;
+  els.foundHold.classList.add('holding');
+  els.foundHoldText.textContent = t('foundHolding');
+  holdTimer = setTimeout(() => { closeFoundWindow(); markFound(); }, FOUND_HOLD_MS);
+}
+// Let go too early: back to the start.
+function stopHolding() {
+  clearTimeout(holdTimer);
+  holdTimer = null;
+  els.foundHold.classList.remove('holding');
+  els.foundHoldText.textContent = t('foundHold');
+}
+
+// Records where they were found: my position, or a map tap.
+function markFound() {
+  if (!state.prediction || state.found) return;
   const here = usablePosition(FOUND_REACH_M);
   if (here) reportFound(here);
   else setMode('found'); // no usable location: "Tap the map where they were found"
@@ -1847,6 +1892,7 @@ function renderFound() {
   const found = foundEvent();
   if (found && !state.found && state.prediction) showTab('search'); // the banner must not be missed
   state.found = found;
+  if (found) closeFoundWindow(); // somebody else was quicker
   layers.found.clearLayers();
   els.foundBanner.hidden = !found;
   els.foundButton.hidden = Boolean(found);
@@ -2453,11 +2499,13 @@ function addMapToggles() {
     };
     make('togglePaths', 'paths', false, [layers.used]);
     make('toggleRoutes', 'routes', true, [layers.route, layers.areas]);
+    make('toggleTrail', 'trail', true, [layers.trail]);
     els.mapToggles = box;
 }
 // Opens or folds the map key.
 function openMapKey(open) {
   els.legend.classList.toggle('folded', !open);
+  els.mapWrap.classList.toggle('key-open', open); // on a small map the key needs the Talk button's corner
   els.legendToggle.setAttribute('aria-expanded', String(open));
 }
 
@@ -2572,7 +2620,11 @@ function startLocation({ auto }) {
     if (!auto) showStatus(t('locationDenied'), { error: true });
     return;
   }
-  if (state.gpsWatch !== null) return; // already following
+  if (state.gpsWatch !== null) {
+    if (auto || state.myPos) return; // already following
+    navigator.geolocation.clearWatch(state.gpsWatch); // following, but no position: try afresh
+    state.gpsWatch = null;
+  }
   if (!auto) showStatus(t('locating'), { sticky: true });
   // Fly to my position the first time only if nothing else is on the map yet
   // (not when opening a shared link, and not after a point was placed).
@@ -2582,6 +2634,7 @@ function startLocation({ auto }) {
       state.myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
       els.locateButton.setAttribute('aria-pressed', 'true');
       drawMyPosition();
+      followTrail();
       if (first) {
         first = false;
         const mapIsEmpty = !state.lastSeen && !state.searchId && !location.hash;
@@ -2592,12 +2645,16 @@ function startLocation({ auto }) {
       // My routes start where I stand: work them out again once I've moved a little.
       if (state.prediction && (!lastPlanPos || map.distance([lastPlanPos.lat, lastPlanPos.lng], [state.myPos.lat, state.myPos.lng]) >= POSITION_MOVE_M)) schedulePlan();
     },
-    () => {
+    (err) => {
       // Said no, or no GPS fix. When the app asked by itself, stay quiet: the app works
       // without location; only the location button shows a message.
-      if (!auto) showStatus(t('locationDenied'), { error: true });
-      navigator.geolocation.clearWatch(state.gpsWatch);
-      state.gpsWatch = null;
+      if (!auto && first) showStatus(t('locationDenied'), { error: true });
+      // GPS drops out for a moment between buildings or under trees. Then the dot goes, but the
+      // phone keeps trying, so the dot and my trail come back by themselves. Only a "no" stops it.
+      if (err.code === err.PERMISSION_DENIED || first) {
+        navigator.geolocation.clearWatch(state.gpsWatch);
+        state.gpsWatch = null;
+      }
       state.myPos = null;
       layers.me.clearLayers();
       els.locateButton.setAttribute('aria-pressed', 'false');
@@ -2613,6 +2670,38 @@ function drawMyPosition() {
   L.circleMarker(here, { radius: 9, color: '#fff', weight: 3, fillColor: '#0b57d0', fillOpacity: 1 })
     .bindTooltip(asText(t('youAreHere')))
     .addTo(layers.me);
+}
+
+// ---- Where I've been (green line) ---------------------------------------------------------
+// Each GPS position is added to my trail (trail.js decides which ones count). It is kept on this
+// phone only, so it survives a reload, and is never shared. A web page gets no GPS while the
+// phone is locked: those stretches stay empty instead of being guessed.
+const TRAIL_SAVE_MS = 10000;
+let trail = unpackTrail(recall('trail'), Date.now());
+let trailFixAt = trail.length ? trail[trail.length - 1].at : 0; // when GPS last said anything
+let trailSavedAt = 0;
+
+function followTrail() {
+  const now = Date.now();
+  const longer = addToTrail(trail, { ...state.myPos, at: now }, trailFixAt);
+  if (state.myPos.accuracy <= 50) trailFixAt = now;
+  if (longer === trail) return;
+  trail = longer;
+  drawTrail();
+  if (now - trailSavedAt > TRAIL_SAVE_MS) saveTrail();
+}
+function saveTrail() {
+  if (!trail.length) return;
+  trailSavedAt = Date.now();
+  remember('trail', packTrail(trail));
+}
+function drawTrail() {
+  layers.trail.clearLayers();
+  const lines = trailLines(trail);
+  if (!lines.length) return;
+  const look = { pane: 'trail', interactive: false, lineCap: 'round', lineJoin: 'round' };
+  L.polyline(lines, { ...look, color: '#00451b', weight: 9 }).addTo(layers.trail);  // dark edge
+  L.polyline(lines, { ...look, color: '#1fe05a', weight: 5 }).addTo(layers.trail);  // bright green
 }
 
 // In a shared search, tells the others where I am: every 30 s, or after moving 25 m.
@@ -2736,6 +2825,7 @@ function resetTasks() {
   state.selectedTask = null;
   state.heldRoute = null;
   state.found = null;
+  closeFoundWindow(); // its question was about the old case
   planSerial += 1; // a plan still on its way belongs to the old case
   leaderQuiet();
   showFlags(els.reportFlags, []);
@@ -3261,7 +3351,7 @@ const voiceApp = {
   },
   setLayer(layer, on) {
     if (layer === 'map_key') { openMapKey(on); return; }
-    const button = els.mapToggles.querySelector(layer === 'routes' ? '.routes' : '.paths');
+    const button = els.mapToggles.querySelector({ routes: '.routes', my_trail: '.trail' }[layer] || '.paths');
     if ((button.getAttribute('aria-pressed') === 'true') !== on) button.click();
   },
   showSpot(spot, number) {
@@ -3282,7 +3372,18 @@ const voiceApp = {
     const box = route && routeBounds(route);
     if (box) map.flyToBounds(box, { ...mapPadding(30), maxZoom: 17 });
   },
-  waitForTap(then) { state.onVoiceTap = then; setMode('voice'); },
+  waitForTap(then) { state.voiceTapFor = ''; state.onVoiceTap = then; setMode('voice'); },
+  // A new search: the next tap on the map is where they were last seen. The red direction arrow
+  // then appears on that spot. The tap is the person's own, so it isn't read back.
+  waitForLastSeen(then) {
+    voiceApp.waitForTap((point) => {
+      voiceApp.setLastSeen(point, '');
+      voiceApp.goTo(point);
+      layers.voice.clearLayers(); // no ring: the arrow is there now
+      then();
+    });
+    state.voiceTapFor = 'last_seen';
+  },
 
   // The search
   setLastSeen(point, label) { setMode('lastSeen'); placeAt({ lat: point.lat, lng: point.lng }, label); },
@@ -3391,7 +3492,19 @@ function start() {
   els.sightingMinutes.addEventListener('input', () => clearUnsure('minutesSince'));
   els.sightingDirection.addEventListener('change', () => clearUnsure('direction'));
   for (const radio of document.querySelectorAll('input[name="sure"]')) radio.addEventListener('change', () => clearUnsure('reliability'));
-  els.foundButton.addEventListener('click', onFoundButton);
+  els.foundButton.addEventListener('click', openFoundWindow);
+  els.foundClose.addEventListener('click', closeFoundWindow);
+  els.foundWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFoundWindow(); });
+  els.foundHold.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    els.foundHold.setPointerCapture(e.pointerId); // a finger that slides a little still counts
+    startHolding();
+  });
+  for (const name of ['pointerup', 'pointercancel', 'keyup', 'blur']) els.foundHold.addEventListener(name, stopHolding);
+  els.foundHold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startHolding(); } });
+  els.foundHold.addEventListener('contextmenu', (e) => e.preventDefault()); // Android's long-press menu
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopHolding(); saveTrail(); } });
+  drawTrail();
   els.panelToggle.addEventListener('click', () => {
     const collapsed = els.panel.classList.toggle('collapsed');
     // On a phone, "Show panel" opens it full screen (the map hides); "Hide panel" gives the

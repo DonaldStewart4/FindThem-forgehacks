@@ -6,6 +6,21 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Tap the map to start, a green trail, and hold to say "found"
+- **Date:** 2026-12-27
+- **What changed:**
+  - Voice mode no longer asks "where were they last seen?". It says to tap the map where they were last seen, and to set the direction if you know it. The map is already waiting for that tap. After it, the red arrow appears on the spot and the app asks for the minutes. Saying a place name still works.
+  - `trail.js`: a green line of where this phone has been, with an on/off button in the map key. Kept on the phone for 12 hours, never shared.
+  - "They've been found" opens a small window with an X and a button to hold for 3 seconds. Before, it was the browser's own OK/Cancel box.
+  - GPS: one dropout used to switch location off for good. Now the phone keeps trying unless the person said no.
+  - The privacy line in voice mode did not name Deepgram, where the voice goes since the change of speech service. It does now.
+  - With no signal, the two buttons in the red bar slid down over the yellow strip. They stay in place now.
+  - Map key: scrolls on a short map, and Talk steps aside while it is open. `sw.js` v59.
+- **Why:** BenStew asked for the first three. The GPS problem and the privacy line came up while building and testing them.
+- **Decisions:** the tap is the person's own action on a search that doesn't exist yet, so it isn't read back. Stretches the phone did not see are left empty, not joined. The emergency bar stays usable above the "found" window. Reporting "found" by voice still works with the read-back and a spoken yes. `proxy/converse.js` has matching instructions; the app also works with the Worker that is online now.
+- **How it was checked:** `node --test`; `voice-check.mjs` with a real tap and arrow drag; a simulated walk, and a reload; short tap, 2.5 s, 3 s by mouse and touch; `release-check.mjs`; `twotab.mjs` ("found" on one phone ends it on the other). `twotab.mjs` still used the old storage name for the searcher id, fixed.
+- **Not done:** a real walk with a real phone. The new texts were not read by native speakers. The Worker has to be deployed again to get its new instructions.
+
 ### One button for sightings
 - **Date:** 2026-12-26
 - **What changed:** the Team tab had "Type or say what you saw" and "Report a sighting" next to each other. Now there is one button, "Someone saw them": type or speak, or choose "Tap the map instead" for the empty form with one question at a time. Texts changed in all five languages. `sw.js` v58.

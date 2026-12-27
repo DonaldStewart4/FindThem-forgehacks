@@ -21,6 +21,8 @@ Made for ForgeHacks (`git diff evohacks-baseline` shows every line):
 | **Voice mode** | A live conversation that can use every part of the app: set up a search, move the map, pick and finish routes, report a sighting, send messages, change the language | `voice/`, `proxy/converse.js`, `proxy/voice.js` |
 | **A spoken yes** | Anything that changes the search is read back first. Only a clear "yes" or a tap adds it | `voice/agent.js` |
 | **Checked speech** | Every sentence is checked on the phone before it is spoken: no made-up numbers, no promises, no medical advice, no claims about where the person is | `voice/agent.js` |
+| **Where you've been** | A green line on the map shows where you have walked, so you don't search the same street twice. It stays on your phone | `trail.js`, `app.js` |
+| **Hold to say "found"** | Ending the search for everyone asks once more, and the button has to be held for 3 seconds | `app.js`, `index.html` |
 | **A calmer screen** | Three tabs (Search, Team, Details) instead of one long page, and one small map key instead of three floating boxes | `index.html`, `app.js`, `style.css` |
 | **A map you can read** | Muted street map, likely areas drawn like a highlighter so street names show through, smooth edges, one route at a time, routes lettered A, B, C | `app.js`, `style.css` |
 
@@ -70,6 +72,7 @@ Published statistics on lost people with dementia, laid over the real streets, w
 - It has never been used in a real search.
 - Voice mode needs signal, and speech recognition makes mistakes outdoors. That is why it reads everything back.
 - Your voice goes to Deepgram, which we ask not to train on it. What the app says goes to ElevenLabs. The text, with the street names, first names and messages on your screen, goes to an AI model through OpenRouter, which we ask to use only providers that don't train on it. FindThem keeps no recordings.
+- The green line needs the app open: a web page gets no GPS while the phone is locked, and those stretches stay empty. The line is never sent anywhere, and points older than 12 hours are dropped.
 - Anyone with a search link can see that search and add to it.
 - The Spanish, French, Chinese and Japanese text was written by AI and has not been checked by native speakers.
 - Volunteers should not go into water, woods or dense brush. The app marks those and leaves them to professionals.
@@ -106,7 +109,7 @@ Published statistics on lost people with dementia, laid over the real streets, w
 | `voice/` | Voice mode: `mode.js` (the bar on screen), `agent.js` (the conversation and its safety rules), `tools.js` (what it can do), `audio.js` + `worklet.js` (microphone and voice) |
 | `proxy/` | The small Cloudflare Worker that holds the keys. Setup: `proxy/README.md` |
 | `engine/` | The map and the route planner. They run on the phone |
-| `data.js`, `sync.js`, `report.js`, `quickread.js`, `replies.js` | Streets and address search, live sharing, the typed report box |
+| `data.js`, `sync.js`, `report.js`, `quickread.js`, `replies.js`, `trail.js` | Streets and address search, live sharing, the typed report box, the green line of where you've been |
 | `tests/`, `bench/`, `tools/` | Tests, measurements, helpers |
 | `docs/`, `INTERFACES.md` | Design notes |
 | `old-work/` | The EvoHacks documents |

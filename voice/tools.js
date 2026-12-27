@@ -150,6 +150,9 @@ export function createTools(app) {
     return undefined;
   };
 
+  // At the start of a search the map already waits for a tap on where they were last seen.
+  const waitingForLastSeen = () => state.mode === 'voice' && state.voiceTapFor === 'last_seen';
+
   function summary() {
     const now = Date.now();
     const c = app.caseForm();
@@ -170,7 +173,7 @@ export function createTools(app) {
       my_location_known: isPoint(state.myPos),
     };
     if (state.voiceTap) out.tapped_point = streetNear(state.voiceTap) || 'set';
-    if (state.mode) out.waiting_for_map_tap = true;
+    if (state.mode) out.waiting_for_map_tap = waitingForLastSeen() ? 'where they were last seen' : true;
     if (app.pendingText()) out.waiting_for_yes = app.pendingText();
     if (!state.prediction) return out;
 
@@ -275,6 +278,7 @@ export function createTools(app) {
 
     ask_for_tap() {
       app.showMap();
+      if (waitingForLastSeen()) return { ok: true, note: 'the map is already waiting: their tap sets where the person was last seen' };
       app.waitForTap((point) => {
         state.voiceTap = point;
         app.tell(`they tapped the map${streetNear(point) ? ` near ${streetNear(point)}` : ''}. Use the place "tapped point" and carry on with what they wanted.`);

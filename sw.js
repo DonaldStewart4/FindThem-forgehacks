@@ -1,6 +1,6 @@
 // sw.js: the service worker. It lets FindThem open and work with no signal.
 // Bump CACHE_VERSION whenever any app file changes, so phones fetch the new copies.
-const CACHE_VERSION = 'v58';
+const CACHE_VERSION = 'v59';
 // "forge" is in every name on purpose: the EvoHacks site has the same web address up to the folder,
 // and its service worker deletes any other 'findthem-shell-' copy it finds.
 const SHELL_CACHE = 'findthem-forge-shell-' + CACHE_VERSION;
@@ -10,7 +10,7 @@ const MAX_TILES = 2000;              // oldest tiles are deleted past this many
 // The "app shell": files the app needs to start offline.
 const SHELL_FILES = [
   './', 'index.html', 'style.css', 'app.js', 'data.js', 'i18n.js',
-  'config.js', 'sync.js', 'report.js', 'quickread.js', 'replies.js', 'manifest.json',
+  'config.js', 'sync.js', 'report.js', 'quickread.js', 'replies.js', 'trail.js', 'manifest.json',
   'engine/index.js', 'engine/graph.js', 'engine/sim.js', 'engine/grid.js', 'engine/routes.js',
   'engine/surface.js', 'engine/params.js', 'engine/calibrated.js', 'engine/prior.js',
   'engine/host.js', 'engine/worker.js',
