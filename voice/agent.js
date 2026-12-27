@@ -18,16 +18,16 @@ export const YES_WAIT_MS = 500;     // a "yes" this soon after the read-back sta
 // A yes counts only if the WHOLE reply is yes-words: "yes, please" does, "right by the lake"
 // and "okay, so where do I go" don't, because a yes puts something on everyone's map.
 const YES = {
-  en: ["yes", "yeah", "yep", "yup", "correct", "right", "that's right", "that's correct", "that's it", "exactly", "sure", "ok", "okay", "please do", "do it", "go ahead", "confirm", "confirmed", "add it", "send it", "it is", "uh huh", "uh-huh", "mm hmm", "mm-hmm", "absolutely", "sounds good", "i am", "of course", "perfect"],
+  en: ["yes", "yeah", "yep", "yup", "correct", "right", "that's right", "that's correct", "that's it", "it's correct", "it's right", "exactly", "sure", "ok", "okay", "please do", "do it", "go ahead", "confirm", "confirmed", "add it", "send it", "it is", "uh huh", "uh-huh", "mm hmm", "mm-hmm", "absolutely", "sounds good", "i am", "of course", "perfect"],
   es: ["si", "correcto", "exacto", "eso es", "asi es", "claro", "claro que si", "vale", "de acuerdo", "adelante", "confirmo", "hazlo", "hagalo", "envialo", "esta bien", "perfecto", "agregalo"],
   fr: ["oui", "ouais", "correct", "exact", "exactement", "c'est ca", "c'est bien ca", "c'est exact", "c'est correct", "d'accord", "vas-y", "allez-y", "confirme", "je confirme", "envoie", "bien sur", "tout a fait", "parfait", "ajoutez"],
   zh: ["是", "是的", "对", "对的", "对对", "没错", "正确", "好", "好的", "可以", "行", "确认", "嗯", "发吧", "发送", "当然"],
   ja: ["はい", "うん", "ええ", "そう", "そうです", "その通り", "その通りです", "正しい", "正しいです", "合ってます", "合っています", "お願いします", "オーケー", "大丈夫です", "確認しました"],
 };
 const NO = {
-  en: ["no", "nope", "nah", "wrong", "incorrect", "cancel", "cancel it", "cancel that", "don't", "do not", "not right", "that's not right", "that isn't right", "it's not", "it isn't", "never mind", "nevermind", "forget it", "forget that", "that's wrong", "don't do it", "don't do that", "don't add it", "don't send it", "it's wrong"],
-  es: ["no", "incorrecto", "cancela", "cancelar", "cancelalo", "olvidalo", "esta mal", "mejor no", "no es correcto", "no lo hagas", "no es asi"],
-  fr: ["non", "incorrect", "annule", "annulez", "annuler", "laisse tomber", "laissez tomber", "c'est faux", "pas du tout", "ce n'est pas ca", "ce n'est pas correct"],
+  en: ["no", "nope", "nah", "wrong", "incorrect", "cancel", "cancel it", "cancel that", "don't", "do not", "not right", "that's not right", "that isn't right", "it's not", "it isn't", "never mind", "nevermind", "forget it", "forget that", "that's wrong", "don't do it", "don't do that", "don't add it", "don't send it", "it's wrong", "not correct", "that's not correct", "that's incorrect", "that's not it"],
+  es: ["no", "incorrecto", "cancela", "cancelar", "cancelalo", "olvidalo", "esta mal", "mejor no", "no es correcto", "no lo hagas", "no es asi", "eso esta mal", "eso no es correcto"],
+  fr: ["non", "incorrect", "annule", "annulez", "annuler", "laisse tomber", "laissez tomber", "c'est faux", "pas du tout", "ce n'est pas ca", "ce n'est pas correct", "c'est pas ca", "c'est pas correct"],
   zh: ["不", "不是", "不对", "错", "错了", "取消", "算了", "不要", "别"],
   ja: ["いいえ", "いや", "違う", "違います", "ちがう", "ちがいます", "キャンセル", "やめて", "やめてください", "だめ", "取り消し", "取り消して"],
 };
@@ -51,6 +51,8 @@ export function plain(text) {
   return String(text || '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')
     .replace(/[’`]/g, "'").replace(/[.,!?¡¿;:"“”。、！？，]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
+// "that's wrong" and "that is wrong" are the same answer (speech services write either).
+const longForm = (words) => words.replace(/\b(that|it)'s\b/g, '$1 is').replace(/\b(is|do)n't\b/g, '$1 not');
 const isCjk = (lang) => lang === 'zh' || lang === 'ja';
 
 // What is left of `words` once every phrase of `lists` has been taken off its front.
@@ -75,11 +77,12 @@ export function classifyAnswer(text, lang = 'en') {
   for (const l of new Set([lang, 'en'])) {
     if (!YES[l]) continue;
     const spaced = !isCjk(l);
-    const rest = strip(words, FILLER[l], spaced);
+    const tidy = l === 'en' ? longForm : (x) => x;
+    const rest = strip(tidy(words), FILLER[l], spaced);
     if (!rest) continue; // "thank you" on its own is no answer
     for (const [answer, list] of [['no', NO[l]], ['yes', YES[l]], ['stop', STOP[l]]]) {
       // Longest first, so "that's right" isn't left half read.
-      const phrases = [...list, ...FILLER[l]].sort((a, b) => b.length - a.length);
+      const phrases = [...list, ...FILLER[l]].map(tidy).sort((a, b) => b.length - a.length);
       if (!strip(rest, phrases, spaced)) return answer;
     }
   }
@@ -290,6 +293,7 @@ export class Agent {
     if (flags.includes('emergency')) {
       if (!(await held)) return;
       this.onEmergency();
+      this.setPending(null); // whatever the app was asking can wait: don't ask it again now
       const line = templateReply('emergency', { number: this.emergencyNumber }, lang);
       this.say(line);
       note = `\n(app: it already told them "${line}" and put the call button on screen. Don't repeat that, and give no first aid. In one short sentence, ask where they are if you don't know.)`;

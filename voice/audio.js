@@ -207,7 +207,9 @@ export class Mouth {
     Object.assign(this, { context, fetchSpeech, lang, on });
     this.meter = context.createAnalyser();
     this.meter.fftSize = 512;
-    this.meter.connect(context.destination);
+    this.volume = context.createGain();
+    this.meter.connect(this.volume);
+    this.volume.connect(context.destination);
     this.queue = [];
     this.sources = new Set();
     this.playing = false;
@@ -230,8 +232,19 @@ export class Mouth {
     if (!this.playing) this.run();
   }
 
+  // Somebody may be starting to talk: quieter for a moment, then back up if it was nothing.
+  soften() {
+    const now = this.context.currentTime;
+    const gain = this.volume.gain;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(0.15, now, 0.04);
+    gain.setTargetAtTime(1, now + 1.5, 0.2);
+  }
+
   // Silence, now: the person started talking.
   stop() {
+    this.volume.gain.cancelScheduledValues(0);
+    this.volume.gain.value = 1;
     this.serial += 1;
     for (const item of this.queue) item.stopper.abort();
     if (this.item) this.item.stopper.abort();

@@ -14,8 +14,8 @@
 - [x] ElevenLabs key in, speaking works
 - [x] Listening moved to Deepgram
 - [x] Listening tested with the real Deepgram, all five languages
-- [ ] A Deepgram key with the Member role in `proxy/.dev.vars` (BenStew)
-- [ ] Live run: listen to the voice, talk to it with noise around (both)
+- [x] All three keys work; whole spoken conversations with the real services
+- [ ] Talk to it with your own voices, with noise around (both)
 - [ ] Deploy the Worker as `findthem-forge-proxy`, set its three secrets, put its address in `config.js`
 - [ ] Turn on GitHub Pages for this repo
 - [ ] Try it on a real phone, outside

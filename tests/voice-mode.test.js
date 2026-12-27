@@ -15,9 +15,9 @@ const LANGS = ['en', 'es', 'fr', 'zh', 'ja'];
 // ---- Yes and no ----------------------------------------------------------------------------
 
 test('only a clear yes is a yes', () => {
-  for (const [text, lang] of [['Yes.', 'en'], ['yeah, that\'s right', 'en'], ['Sí', 'es'], ['oui', 'fr'], ['对', 'zh'], ['はい', 'ja']]) assert.equal(classifyAnswer(text, lang), 'yes', text);
-  for (const [text, lang] of [['no', 'en'], ['No, that\'s wrong', 'en'], ['non', 'fr'], ['不对', 'zh'], ['いいえ', 'ja']]) assert.equal(classifyAnswer(text, lang), 'no', text);
-  for (const [text, lang] of [['right by the lake', 'en'], ['okay so where do I go', 'en'], ['yes no', 'en'], ['thank you', 'en'], ['No sé', 'es'], ['yes but it was ten minutes ago', 'en'], ['', 'en']]) assert.equal(classifyAnswer(text, lang), null, text);
+  for (const [text, lang] of [['Yes.', 'en'], ['Yes, that is right.', 'en'], ['Yes, it is correct', 'en'], ['yeah, that\'s right', 'en'], ['Sí', 'es'], ['oui', 'fr'], ['对', 'zh'], ['はい', 'ja']]) assert.equal(classifyAnswer(text, lang), 'yes', text);
+  for (const [text, lang] of [['no', 'en'], ['No, that\'s wrong', 'en'], ['No, that is wrong.', 'en'], ['No, that is not right.', 'en'], ['No, eso está mal.', 'es'], ['Non, c’est pas ça.', 'fr'], ['non', 'fr'], ['不对', 'zh'], ['いいえ', 'ja']]) assert.equal(classifyAnswer(text, lang), 'no', text);
+  for (const [text, lang] of [['right by the lake', 'en'], ['is that right', 'en'], ['no that is five minutes', 'en'], ['okay so where do I go', 'en'], ['yes no', 'en'], ['thank you', 'en'], ['No sé', 'es'], ['yes but it was ten minutes ago', 'en'], ['', 'en']]) assert.equal(classifyAnswer(text, lang), null, text);
 });
 
 test('the app\'s own questions are never a yes, in any language', () => {
@@ -87,6 +87,20 @@ function agentWith(replies, run) {
 }
 const proposing = (applied) => async () => ({ proposal: { say: 'A sighting at Main St. Is that right?', apply() { applied.push(1); return { say: 'Added.' }; } } });
 const CALL = { call: { id: 'c1', name: 'report_sighting', args: {} } };
+
+test('in an emergency the app drops the question it was asking', async () => {
+  const applied = [];
+  const { agent, said, shown, tick } = agentWith([[CALL], [{ t: 'Where are you right now? ' }]], proposing(applied));
+  await agent.hear('I saw her at Main St');
+  tick(2000);
+  await agent.hear('she is hurt and bleeding');
+  assert.ok(said.includes('CALL BUTTON'));
+  assert.equal(shown.at(-1), null);
+  assert.equal(said.at(-1), 'Where are you right now?', 'the old question is not asked again');
+  tick(2000);
+  await agent.hear('yes');
+  assert.equal(applied.length, 0);
+});
 
 test('nothing changes until the person says yes', async () => {
   const applied = [];

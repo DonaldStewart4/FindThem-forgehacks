@@ -214,10 +214,11 @@ export function createVoiceMode(app, els) {
     if (session !== s || s.muted || ownVoice(s, text)) return;
     s.heardAt = Date.now();
     s.partialAt = Date.now();
-    // Talking over the app: it stops and listens. One stray word isn't enough, unless it's an answer.
+    // Talking over the app: it gets quieter at the first word, then stops and listens. One stray
+    // word isn't enough to stop it, unless it's an answer.
     if (s.mouth.playing) {
       const enough = plain(text).replace(/\s/g, '').length >= 6 || classifyAnswer(text, app.lang());
-      if (!enough) return;
+      if (!enough) { s.mouth.soften(); return; }
       s.mouth.stop();
       s.agent.interrupt();
       s.spokenUntil = Date.now();

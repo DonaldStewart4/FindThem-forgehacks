@@ -6,6 +6,17 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Whole spoken conversations with the real services
+- **Date:** 2026-12-26
+- **What changed:**
+  - `tools/browser/voice-live.mjs` (new): a spoken conversation through the real app with Deepgram, the AI and the James voice, who also plays the person. It can talk over the app.
+  - `voice/audio.js`, `voice/mode.js`: the app's voice gets quieter at the first word a person says, and stops as soon as it is clearly them.
+  - `voice/agent.js`: "No, that is wrong" and "Yes, that is right" count like "that's wrong" and "that's right" (the speech service writes the long form). When someone is hurt, the app drops the question it was asking. `sw.js` v55.
+- **Why:** in the live runs the app asked about a route again after "No, that is wrong", and even after "She is hurt and bleeding".
+- **How it was checked:** seven live conversations in headless Chrome: demo, routes, yes, no, a sighting at two streets, a scared question, an emergency, talking over the app. `node --test` and `voice-check.mjs` pass.
+- **Measured:** James stops 0.7 to 0.9 s after a person starts talking (Deepgram's first word takes about 0.5 s of it). His answer starts 0.9 to 4 s after the person's last sound, mostly 1.5 to 3 s; longest when the app has to work something out first. The network was uneven.
+- **Not done:** no person has talked to it yet: no real microphone, echo, wind or accents. Only English was spoken through the whole app. Deepgram often writes "root A" for "route A"; the AI understands it, but the caption shows it.
+
 ### First runs with the real Deepgram
 - **Date:** 2026-12-26
 - **What changed:** `tools/listen-check.mjs` (new): the James voice says a line, the app's own listening code hears it through the real Deepgram, and it prints the words and the delay. `voice/audio.js`: it now decides a little sooner that a person has finished talking (0.4 and 0.7, before 0.5 and 0.75). `sw.js` v54.
