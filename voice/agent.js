@@ -152,12 +152,27 @@ const FIRST_AID = [
   /(不要(移动|挪动|搬动)|别动(他|她)|按压|包扎|止血)/, /(動かさない|圧迫|止血|包帯)/,
 ];
 
+// The AI thinking out loud: talking about "the person" or using names from the code. Notes, not speech.
+const INNER_NOTES = /\bthe (person|user|caller) (says?|said|is|has|wants?|asked|asks|needs?|finished|reports?|told|just)\b|\bapp state\b|\bthe app (says|shows)\b|\bper the rules\b|\bthe state (shows?|says)\b|\bI should (call|use)\b|\b(tool|function) call\b|\b[a-z]+_[a-z_]+\b/i;
+
+// "It's marked as finished": only the app's fixed sentences may say that, after the person's yes.
+const CLAIMS_DONE = [
+  /\b(is|are|was|has been|have been|it's|that's|i've|i have)\s+(now\s+|already\s+|been\s+)?(marked|recorded|saved|logged|added|sent|shared|reported)\b/i,
+  /\b(esta|ha sido|he|queda)\s+(marcad[oa]|registrad[oa]|guardad[oa]|anadid[oa]|enviad[oa]|marcado|registrado)\b/i,
+  /\b(est|a ete|j'ai|c'est)\s+(bien\s+)?(marquee?|enregistree?|sauvegardee?|ajoutee?|envoyee?|note)\b/i,
+  /已(经)?(标记|记录|保存|添加|发送)/, /(記録|保存|追加|送信|登録)(しました|済み|されました)/,
+];
+
 // May this sentence be spoken? facts = everything the AI was given (the screen summary, the
 // action results, what the person said). null = fine, otherwise the reason it is left out:
 //   'number'  → a number that is nowhere in the facts (a made-up distance or time)
 //   'promise' → "we'll find her", "don't worry", or medical advice (also first aid)
+//   'notes'   → the AI's own notes ("The person says…, so I should call finish_route")
+//   'done'    → "it's marked as finished", when only the person's yes can do that
 //   'where'   → "she is at the lake" (unless the person said it: then it's their own report)
 export function guardSentence(sentence, facts, { allowedNumbers = [] } = {}) {
+  if (INNER_NOTES.test(sentence)) return 'notes';
+  if (CLAIMS_DONE.some((re) => re.test(plain(sentence)) || re.test(sentence))) return 'done';
   const known = new Set([...numbersIn(facts), ...allowedNumbers].map(Number));
   for (const n of numbersIn(sentence)) {
     if (typeof n !== 'number') continue; // Chinese numerals: the template check covers digits only

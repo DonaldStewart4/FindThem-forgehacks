@@ -208,7 +208,7 @@ export function createTools(app) {
     const work = demo ? app.runDemo() : app.makeMap();
     Promise.resolve(work).then(
       () => app.tell(state.prediction && !app.problem()
-        ? 'the map is ready. In one or two sentences, tell them the first place to check and offer to show it or pick a route.'
+        ? 'the map is ready. In one or two sentences, tell them the first place to check with its danger warning if it has one, and offer to show it or pick a route.'
         : `the map could not be made. The app says: "${app.problem() || 'unknown problem'}". Tell them simply, and what to try.`),
       () => app.tell('the map could not be made. Suggest trying again.'),
     );

@@ -19,7 +19,7 @@ microphone → worklet.js → ElevenLabs Scribe (WebSocket, one-time token)
 1. **The AI can't confirm.** An action that changes the search returns a `proposal`: a fixed sentence and an `apply()`. Only `Agent.answer()` calls `apply()`, and only `classifyAnswer()` or a tap leads there.
 2. **A yes must be the whole reply**, and it must come after the read-back was the last thing the person heard. Other talk in between makes the app ask again.
 3. **Read-backs are templates** (`vr…` in `i18n.js`), never the AI's words. They end in a question that is not itself a "yes" (tested in all five languages), because the microphone can hear the speaker.
-4. **Every AI sentence goes through `guardSentence()`.** Numbers must be in the facts it was given. Promises, medical advice and "she is at…" are dropped.
+4. **Every AI sentence goes through `guardSentence()`.** Numbers must be in the facts it was given. Promises, medical advice, "she is at…", the AI's own reasoning, and claims that something is already saved are dropped.
 5. **The prompt and the list of actions live in the proxy**, so a visitor can't replace them and use our key for something else. `tests/voice-mode.test.js` checks that the phone's list and the proxy's list match.
 6. **Names of places from the AI are the person's own words.** The phone looks them up. A whole long street is not a place for a pin: it asks for a cross street.
 

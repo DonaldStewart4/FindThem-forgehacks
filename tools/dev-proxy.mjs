@@ -12,8 +12,11 @@ import worker from '../proxy/worker.js';
 const PORT = Number(process.argv[2]) || 9100;
 const file = new URL('../proxy/.dev.vars', import.meta.url);
 // Read again for every request, so a key pasted in while this runs works right away.
+// To try another AI model: OPENROUTER_MODEL=... OPENROUTER_REASONING=... node tools/dev-proxy.mjs 9110
+const tryOut = {};
+for (const name of ['OPENROUTER_MODEL', 'OPENROUTER_REASONING', 'ELEVENLABS_LIVE_MODEL']) if (process.env[name]) tryOut[name] = process.env[name];
 const readEnv = () => {
-  try { return { ...parseEnv(readFileSync(file, 'utf8')), ALLOWED_ORIGIN: '*' }; } catch { return { ALLOWED_ORIGIN: '*' }; }
+  try { return { ...parseEnv(readFileSync(file, 'utf8')), ...tryOut, ALLOWED_ORIGIN: '*' }; } catch { return { ALLOWED_ORIGIN: '*' }; }
 };
 
 createServer(async (req, res) => {

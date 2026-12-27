@@ -6,6 +6,17 @@ Every commit adds an entry here, in the same commit: what changed, why, what was
 
 ## Log
 
+### Voice mode: the real voice, and two new speech rules
+- **Date:** 2026-12-26
+- **What changed:**
+  - `voice/agent.js`: `guardSentence()` also drops the AI's own reasoning ("The person says..., so I should call finish_route") and any claim that something is already saved, marked or sent. Tests added in five languages for the second one.
+  - `proxy/converse.js`, `voice/tools.js`: the instructions no longer name internal fields, and the "map is ready" news asks for the spot's danger warning.
+  - `tools/voice-speed.mjs`: more cases, `SHOW=1`, `ONLY=...`. `tools/dev-proxy.mjs`: try another model without editing the keys file. `sw.js`: v52.
+- **Why:** repeated runs showed Haiku speaking its reasoning, and twice saying a street "is marked as finished" before the person had said yes.
+- **Decisions:** Claude Haiku 5.5 stays. Gemini 3.5 Flash-Lite never leaked its reasoning and picked actions just as well, but it shows the map silently first, so the first spoken words need a second trip to the AI, and its price per token is 3 to 5 times higher.
+- **How it was checked:** `node --test` (273 tests, 0 fail, 1 skipped); `voice-check.mjs` (14 of 14, pretend services); the real model on 10 requests, twice (19 of 20; the miss is a sentence the filter drops); the James voice made speech in all five languages, first sound after 0.2 to 0.35 s.
+- **Not done:** real listening (the ElevenLabs key has no Speech to Text permission yet). Nobody has listened to the voice yet. The network came and went during the tests, so times are rough.
+
 ### Voice mode: first runs with the real AI model
 - **Date:** 2026-12-26
 - **What changed:**

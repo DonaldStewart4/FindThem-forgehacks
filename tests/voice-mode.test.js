@@ -46,7 +46,14 @@ test('sentences come out whole, and numbers stay in one piece', () => {
   assert.deepEqual([...s.push('It is 1.2 miles away. Go no'), ...s.push('w. '), ...s.flush()].map((x) => x.trim()), ['It is 1.2 miles away.', 'Go now.']);
 });
 
+test('the AI may not claim something was saved: only the app says that, after a yes', () => {
+  for (const line of ['The street sweep is marked as finished with nobody found.', 'The search of this street is recorded as finished.', "I've added the sighting.", 'La ruta está marcada como terminada.', "C'est enregistré.", '已经记录了。', '記録しました。']) assert.equal(guardSentence(line, ''), 'done', line);
+  for (const line of ["I'll record that now.", 'Thank you for checking that street.', 'Shall I add it?', 'Route A is the one you are searching.']) assert.equal(guardSentence(line, ''), null, line);
+});
+
 test('notes meant for the AI are never read out', () => {
+  for (const line of ['The person says they finished the street and nobody was there.', 'The app state shows searching_now is route A, so I should call finish_route.']) assert.equal(guardSentence(line, 'route A'), 'notes', line);
+  for (const line of ['Is the person who saw her still there?', 'Thank you for checking that street.', 'You should call 911 now.']) assert.equal(guardSentence(line, '911'), null, line);
   assert.equal(cleanSpeech('[asks first] **Route A** is next.'), 'Route A is next.');
 });
 
